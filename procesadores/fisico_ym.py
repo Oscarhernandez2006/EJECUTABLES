@@ -48,7 +48,7 @@ def generar(datos, empresa_id):
             inventario = numero(fila["NUMERO"], "NUMERO", positivo=True, entero=True)
             bodega = texto(fila["BODEGA"], "BODEGA", 5)
             ubicacion = texto(fila["UBICACION"], "UBICACION", 10, obligatorio=False)
-            lote = texto(fila["LOTE"], "LOTE", 15, obligatorio=False)
+            lote = texto(fila["LOTE"], "LOTE", 15, obligatorio=False).strip()
             referencia = texto(fila["REF"], "REF", 50)
             talla = texto(fila["TALLA"], "TALLA", 20, obligatorio=False)
             conteo = cantidad_conteo(fila["CONTEO I"])
@@ -82,6 +82,11 @@ def procesar(excel_path, work_dir, empresa_id=None, hojas=None):
             datos["CIA"] = datos["CIA"].map(lambda valor: valor if siesa.codigo(valor) else empresa_id)
     trama = generar(datos, empresa_id)
     nombre = "FISICO.TXT"
-    siesa.guardar_trama(trama, os.path.join(work_dir, nombre))
-    return {"ok": True, "mensaje": "Trama de inventario físico generada; no se envió a Siesa.",
-            "registros": len(trama) - 2, "trama_txt": "\n".join(trama) + "\n", "trama_nombre": nombre}
+    txt_path = os.path.join(work_dir, nombre)
+    xml_path = os.path.join(work_dir, "FISICO.xml")
+    siesa.guardar_trama(trama, txt_path)
+    siesa.reportar_progreso(20, "Inventario físico validado. Preparando envío a Siesa...")
+    siesa.generar_xml(txt_path, xml_path, str(int(empresa_id)))
+    resultado = siesa.consumir_servicio_web(xml_path)
+    resultado.update(registros=len(trama) - 2, trama_txt="\n".join(trama) + "\n", trama_nombre=nombre)
+    return resultado

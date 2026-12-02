@@ -58,13 +58,17 @@ en modo manual, si se deja vacía se toma del selector. Escribe códigos como
 texto para conservar ceros iniciales.
 
 El proceso genera y descarga `FISICO.TXT` con registros **412 versión 2** de
-333 caracteres. Siguiendo el ejecutable original, `CONTEO I` se coloca en el
+333 caracteres y también lo importa a Siesa mediante el cliente SOAP compartido
+del sistema. Siguiendo el ejecutable original, `CONTEO I` se coloca en el
 **tercer conteo** de la unidad de inventario y los demás conteos se dejan en
 cero. La cantidad debe ser finita, no negativa y caber en 16 posiciones con
 cuatro decimales; el número debe ser un entero positivo de hasta ocho dígitos.
-El TXT **no se importa ni se envía a Siesa automáticamente**. Revisa y valida
-el archivo y la correspondencia del tercer conteo antes de importarlo por el
-procedimiento autorizado en Siesa. No se ha hecho una importación real de prueba.
+El resultado del servicio SOAP se analiza y los rechazos por línea se muestran
+como error; no basta con que Siesa responda HTTP 200. La descarga del TXT se
+conserva tanto si Siesa acepta como si rechaza la importación. Las credenciales
+se toman de la configuración central del servicio; no usar las credenciales
+incrustadas en copias antiguas del ejecutable. Las pruebas locales simulan el
+SOAP y no importan documentos reales.
 
 En modo Excel se conservan los valores originales de unidad de negocio (`001`)
 y tercero (`900326452` para Taller, `generico` para SIINV). El modo manual permite

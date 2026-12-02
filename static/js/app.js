@@ -565,10 +565,10 @@ function seleccionarProceso(item) {
     descProceso.textContent = proceso.descripcion;
     hojaBadge.textContent = `Hoja: ${proceso.hoja}`;
     document.getElementById("stepDatosDesc").textContent = proceso.id === "inventario_fisico"
-        ? "Genera el archivo TXT de conteos. No se envía automáticamente a Siesa."
+        ? "Genera y descarga la trama mientras importa los conteos físicos a Siesa."
         : "Carga el archivo y ejecuta.";
     btnEjecutar.querySelector(".btn__label").textContent = proceso.id === "inventario_fisico"
-        ? "Generar TXT" : "Ejecutar proceso";
+        ? "Importar a Siesa" : "Ejecutar proceso";
 
     ocultarResultado();
 
@@ -711,7 +711,7 @@ function setCargando(cargando) {
     const spinner = btnEjecutar.querySelector(".btn__spinner");
     btnEjecutar.disabled = cargando || !requisitosCompletos();
     spinner.hidden = !cargando;
-    label.textContent = cargando ? "Procesando…" : state.proceso?.id === "inventario_fisico" ? "Generar TXT" : "Ejecutar proceso";
+    label.textContent = cargando ? "Procesando…" : state.proceso?.id === "inventario_fisico" ? "Importar a Siesa" : "Ejecutar proceso";
 }
 
 async function llamarProceso(url, formData) {

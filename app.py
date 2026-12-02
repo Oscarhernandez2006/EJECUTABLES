@@ -137,7 +137,7 @@ PROCESOS = [
     },
     {
         "id": "inventario_fisico", "nombre": "Inventario físico", "grupo": "Inventario",
-        "descripcion": "Genera el archivo TXT de conteos físicos (registro 412), sin importar a Siesa.",
+        "descripcion": "Importa conteos físicos a Siesa mediante documentos 412.",
         "hoja": "Hoja1", "requiere_empresa": True, "requiere_fecha": False,
         "entradas": [{"clave": "archivo", "etiqueta": "Conteos de inventario", "archivo": "FISICO.xlsx"}],
     },

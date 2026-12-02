@@ -49,20 +49,36 @@ class FisicoYMTests(unittest.TestCase):
         self.assertEqual(registro[86:111], " " * 25)
         self.assertEqual(Decimal(registro[152:168]), 0)
 
-    def test_excel_se_procesa_sin_llamar_siesa(self):
+    def test_quita_espacios_del_lote_y_conserva_ancho_fijo(self):
+        registro = fisico_ym.generar(
+            pd.DataFrame([fila(LOTE="  25599-314   ")]), "4",
+        )[1]
+        self.assertEqual(registro[96:111], "25599-314" + " " * 6)
+        self.assertEqual(len(registro), 333)
+
+    def test_excel_envia_a_siesa_y_conserva_descarga_trama(self):
         with tempfile.TemporaryDirectory() as work_dir:
             archivo = io.BytesIO()
             pd.DataFrame([fila()]).to_excel(archivo, index=False, sheet_name="Hoja1")
             archivo.seek(0)
-            with patch.object(siesa, "consumir_servicio_web") as servicio:
+            with patch.object(siesa, "consumir_servicio_web", return_value={
+                "ok": True, "mensaje": "Importación de prueba registrada.", "status_code": 200,
+            }) as servicio:
                 resultado = fisico_ym.procesar(archivo, work_dir, "4")
             self.assertTrue(resultado["ok"])
-            self.assertIn("no se envió", resultado["mensaje"])
+            self.assertIn("Importación de prueba", resultado["mensaje"])
             self.assertEqual(resultado["trama_txt"].splitlines()[1][223:273].strip(), "000123")
-            servicio.assert_not_called()
+            servicio.assert_called_once()
+            xml_path = servicio.call_args.args[0]
+            with open(xml_path, encoding="utf-8") as xml:
+                contenido = xml.read()
+            self.assertIn("<IdCia>4</IdCia>", contenido)
+            self.assertIn("04120002", contenido)
 
-    def test_api_excel_y_manual_sin_envio_a_siesa(self):
-        with app.test_client() as cliente, patch.object(siesa, "consumir_servicio_web") as servicio:
+    def test_api_excel_y_manual_importan_a_siesa_y_descargan_trama(self):
+        with app.test_client() as cliente, patch.object(siesa, "consumir_servicio_web", return_value={
+            "ok": True, "mensaje": "Importación de prueba registrada.", "status_code": 200,
+        }) as servicio:
             excel = io.BytesIO()
             pd.DataFrame([fila()]).to_excel(excel, index=False, sheet_name="Hoja1")
             excel.seek(0)
@@ -70,7 +86,9 @@ class FisicoYMTests(unittest.TestCase):
                 "empresa": "4", "archivo": (excel, "FISICO.xlsx"),
             })
             self.assertEqual(respuesta.status_code, 200, respuesta.get_json())
-            self.assertIn("no se envió", respuesta.get_json()["mensaje"])
+            self.assertTrue(respuesta.get_json()["ok"])
+            self.assertIn("Importación de prueba", respuesta.get_json()["mensaje"])
+            self.assertEqual(respuesta.get_json()["trama_nombre"], "FISICO.TXT")
             manual = fila(CIA=None)
             respuesta_manual = cliente.post("/api/procesar/inventario_fisico", data={
                 "empresa": "4", "modo_parametros": "manual", "hojas": json.dumps({"Hoja1": [manual]}),
@@ -78,7 +96,7 @@ class FisicoYMTests(unittest.TestCase):
             self.assertEqual(respuesta_manual.status_code, 200, respuesta_manual.get_json())
             self.assertEqual(respuesta_manual.get_json()["trama_txt"], respuesta.get_json()["trama_txt"])
             self.assertIn("Inventario físico".encode(), cliente.get("/").data)
-            servicio.assert_not_called()
+            self.assertEqual(servicio.call_count, 2)
 
     def test_api_rechaza_compania_incorrecta_sin_generar_trama(self):
         with app.test_client() as cliente, patch.object(siesa, "consumir_servicio_web") as servicio:
@@ -92,6 +110,20 @@ class FisicoYMTests(unittest.TestCase):
             self.assertIn("seleccionaste", respuesta.get_json()["mensaje"])
             self.assertNotIn("trama_txt", respuesta.get_json())
             servicio.assert_not_called()
+
+    def test_respuesta_con_rechazo_de_linea_de_siesa_se_propaga(self):
+        with tempfile.TemporaryDirectory() as work_dir:
+            archivo = io.BytesIO()
+            pd.DataFrame([fila()]).to_excel(archivo, index=False, sheet_name="Hoja1")
+            archivo.seek(0)
+            rechazo = {"ok": False, "error": True, "status_code": 200,
+                       "mensaje": "Línea 2: El lote no existe o se encuentra inactivo."}
+            with patch.object(siesa, "consumir_servicio_web", return_value=rechazo) as servicio:
+                resultado = fisico_ym.procesar(archivo, work_dir, "4")
+            self.assertFalse(resultado["ok"])
+            self.assertIn("lote no existe", resultado["mensaje"])
+            self.assertTrue(resultado["trama_txt"].endswith("\n"))
+            servicio.assert_called_once()
 
 
 if __name__ == "__main__":
