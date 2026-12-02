@@ -1,0 +1,98 @@
+import io
+import json
+import tempfile
+import unittest
+from decimal import Decimal
+from unittest.mock import patch
+
+import pandas as pd
+
+from procesadores import fisico_ym, siesa
+from app import app
+
+
+def fila(**cambios):
+    valores = {"CIA": "004", "NUMERO": 14, "BODEGA": "00107", "UBICACION": "A01",
+               "LOTE": "0001-001", "REF": "000123", "TALLA": "01", "CONTEO I": "12.3456"}
+    valores.update(cambios)
+    return valores
+
+
+class FisicoYMTests(unittest.TestCase):
+    def test_posiciones_de_registro_412_y_conteo_3(self):
+        trama = fisico_ym.generar(pd.DataFrame([fila()]), "4")
+        self.assertEqual(trama[0], "000000100000001004")
+        self.assertEqual(trama[-1], "000000399990001004")
+        registro = trama[1]
+        self.assertEqual(len(registro), 333)
+        self.assertEqual(registro[:26], "00000020412000200400000014")
+        self.assertEqual(registro[81:86], "00107")
+        self.assertEqual(registro[86:96].strip(), "A01")
+        self.assertEqual(registro[96:111].strip(), "0001-001")
+        self.assertEqual(Decimal(registro[120:136]), 0)
+        self.assertEqual(Decimal(registro[136:152]), 0)
+        self.assertEqual(Decimal(registro[152:168]), Decimal("12.3456"))
+        self.assertEqual(registro[223:273].strip(), "000123")
+        self.assertEqual(registro[293:313].strip(), "01")
+
+    def test_rechaza_empresa_datos_y_anchos_invalidos(self):
+        for cambios in ({"CIA": "3"}, {"CIA": None}, {"REF": "X" * 51},
+                        {"LOTE": "X" * 16}, {"NUMERO": 0}, {"CONTEO I": None},
+                        {"CONTEO I": -1}, {"CONTEO I": "Infinity"},
+                        {"CONTEO I": "100000000000"}):
+            with self.subTest(cambios=cambios), self.assertRaises(ValueError):
+                fisico_ym.generar(pd.DataFrame([fila(**cambios)]), "4")
+
+    def test_acepta_cero_y_campos_opcionales_vacios(self):
+        registro = fisico_ym.generar(pd.DataFrame([fila(LOTE=None, UBICACION=None, TALLA=None,
+                                                         **{"CONTEO I": 0})]), "4")[1]
+        self.assertEqual(registro[86:111], " " * 25)
+        self.assertEqual(Decimal(registro[152:168]), 0)
+
+    def test_excel_se_procesa_sin_llamar_siesa(self):
+        with tempfile.TemporaryDirectory() as work_dir:
+            archivo = io.BytesIO()
+            pd.DataFrame([fila()]).to_excel(archivo, index=False, sheet_name="Hoja1")
+            archivo.seek(0)
+            with patch.object(siesa, "consumir_servicio_web") as servicio:
+                resultado = fisico_ym.procesar(archivo, work_dir, "4")
+            self.assertTrue(resultado["ok"])
+            self.assertIn("no se envió", resultado["mensaje"])
+            self.assertEqual(resultado["trama_txt"].splitlines()[1][223:273].strip(), "000123")
+            servicio.assert_not_called()
+
+    def test_api_excel_y_manual_sin_envio_a_siesa(self):
+        with app.test_client() as cliente, patch.object(siesa, "consumir_servicio_web") as servicio:
+            excel = io.BytesIO()
+            pd.DataFrame([fila()]).to_excel(excel, index=False, sheet_name="Hoja1")
+            excel.seek(0)
+            respuesta = cliente.post("/api/procesar/inventario_fisico", data={
+                "empresa": "4", "archivo": (excel, "FISICO.xlsx"),
+            })
+            self.assertEqual(respuesta.status_code, 200, respuesta.get_json())
+            self.assertIn("no se envió", respuesta.get_json()["mensaje"])
+            manual = fila(CIA=None)
+            respuesta_manual = cliente.post("/api/procesar/inventario_fisico", data={
+                "empresa": "4", "modo_parametros": "manual", "hojas": json.dumps({"Hoja1": [manual]}),
+            })
+            self.assertEqual(respuesta_manual.status_code, 200, respuesta_manual.get_json())
+            self.assertEqual(respuesta_manual.get_json()["trama_txt"], respuesta.get_json()["trama_txt"])
+            self.assertIn("Inventario físico".encode(), cliente.get("/").data)
+            servicio.assert_not_called()
+
+    def test_api_rechaza_compania_incorrecta_sin_generar_trama(self):
+        with app.test_client() as cliente, patch.object(siesa, "consumir_servicio_web") as servicio:
+            archivo = io.BytesIO()
+            pd.DataFrame([fila(CIA="3")]).to_excel(archivo, index=False, sheet_name="Hoja1")
+            archivo.seek(0)
+            respuesta = cliente.post("/api/procesar/inventario_fisico", data={
+                "empresa": "4", "archivo": (archivo, "FISICO.xlsx"),
+            })
+            self.assertEqual(respuesta.status_code, 400)
+            self.assertIn("seleccionaste", respuesta.get_json()["mensaje"])
+            self.assertNotIn("trama_txt", respuesta.get_json())
+            servicio.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

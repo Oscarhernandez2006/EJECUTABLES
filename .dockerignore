@@ -8,6 +8,7 @@ __pycache__/
 .env
 .env.*
 .vscode/
+nuevo_ejecutable/
 README.md
 uploads/
 *.tmp

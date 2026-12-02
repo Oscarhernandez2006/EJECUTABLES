@@ -136,6 +136,12 @@ PROCESOS = [
         "entradas": [{"clave": "archivo", "etiqueta": "Saldos iniciales", "archivo": "PLANT3.xlsx"}],
     },
     {
+        "id": "inventario_fisico", "nombre": "Inventario físico", "grupo": "Inventario",
+        "descripcion": "Genera el archivo TXT de conteos físicos (registro 412), sin importar a Siesa.",
+        "hoja": "Hoja1", "requiere_empresa": True, "requiere_fecha": False,
+        "entradas": [{"clave": "archivo", "etiqueta": "Conteos de inventario", "archivo": "FISICO.xlsx"}],
+    },
+    {
         "id": "flete_bovino", "nombre": "Flete Bovino", "grupo": "Costos",
         "descripcion": "Factura de fletes de transporte de ganado bovino.", "hoja": "CANAL",
         "requiere_empresa": True, "requiere_fecha": True,

@@ -380,6 +380,18 @@ HOJAS_MANUALES["siinv"] = [
         {"clave": "COSTO_UNITARIO", "etiqueta": "Costo unitario", "tipo": "number"},
     ]},
 ]
+HOJAS_MANUALES["inventario_fisico"] = [
+    {"clave": "Hoja1", "nombre": "Inventario físico — conteos", "columnas": [
+        {"clave": "CIA", "etiqueta": "CIA (se valida con la empresa)", "tipo": "text", "opcional": True},
+        {"clave": "NUMERO", "etiqueta": "Número de inventario físico", "tipo": "number"},
+        {"clave": "BODEGA", "etiqueta": "Bodega", "tipo": "text"},
+        {"clave": "UBICACION", "etiqueta": "Ubicación", "tipo": "text", "opcional": True},
+        {"clave": "LOTE", "etiqueta": "Lote", "tipo": "text", "opcional": True},
+        {"clave": "REF", "etiqueta": "Referencia Siesa", "tipo": "text"},
+        {"clave": "TALLA", "etiqueta": "Talla / extensión 1", "tipo": "text", "opcional": True},
+        {"clave": "CONTEO I", "etiqueta": "Conteo I (se envía como conteo 3)", "tipo": "text"},
+    ]},
+]
 for _proceso in ("taller", "siinv"):
     for _columna in HOJAS_MANUALES[_proceso][0]["columnas"]:
         if _columna["clave"] in {

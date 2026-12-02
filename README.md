@@ -46,6 +46,26 @@ de venta. Las parejas incompletas se rechazan antes del envío.
 **SIINV** toma `COSTO_UNITARIO` directamente de cada fila y no realiza reparto
 de costos. Solo admite documentos `SIN`.
 
+#### Inventario físico
+
+En **Inventario > Inventario físico** se carga la plantilla `FISICO.xlsx` o se
+diligencia la tabla manual. Selecciona la empresa y usa la hoja `Hoja1` con los
+encabezados `CIA`, `NUMERO`, `BODEGA`, `UBICACION`, `LOTE`, `REF`, `TALLA` y
+`CONTEO I`. `NUMERO` es el número del inventario físico existente en Siesa;
+`REF` es la referencia Siesa. Ubicación, lote y talla pueden quedar vacíos.
+En Excel, `CIA` es obligatoria y debe coincidir con la empresa seleccionada;
+en modo manual, si se deja vacía se toma del selector. Escribe códigos como
+texto para conservar ceros iniciales.
+
+El proceso genera y descarga `FISICO.TXT` con registros **412 versión 2** de
+333 caracteres. Siguiendo el ejecutable original, `CONTEO I` se coloca en el
+**tercer conteo** de la unidad de inventario y los demás conteos se dejan en
+cero. La cantidad debe ser finita, no negativa y caber en 16 posiciones con
+cuatro decimales; el número debe ser un entero positivo de hasta ocho dígitos.
+El TXT **no se importa ni se envía a Siesa automáticamente**. Revisa y valida
+el archivo y la correspondencia del tercer conteo antes de importarlo por el
+procedimiento autorizado en Siesa. No se ha hecho una importación real de prueba.
+
 En modo Excel se conservan los valores originales de unidad de negocio (`001`)
 y tercero (`900326452` para Taller, `generico` para SIINV). El modo manual permite
 especificarlos. Los documentos se envían por lotes sin partir un documento ni

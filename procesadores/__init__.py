@@ -31,6 +31,7 @@ from . import (
     precios,
     taller,
     siinv,
+    fisico_ym,
 )
 
 # Mapa de tipos de proceso disponibles para la interfaz.
@@ -56,6 +57,7 @@ PROCESADORES = {
     "precios": precios,
     "taller": taller,
     "siinv": siinv,
+    "inventario_fisico": fisico_ym,
 }
 
 __all__ = ["PROCESADORES"]

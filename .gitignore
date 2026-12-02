@@ -9,6 +9,7 @@ env/
 .env
 .env.*
 !.env.example
+nuevo_ejecutable/
 
 # Archivos temporales generados por los procesos
 uploads/
