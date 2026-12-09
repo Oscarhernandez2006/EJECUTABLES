@@ -208,10 +208,16 @@
         producto.setAttribute("aria-label", grupo === "insumos" ? "Buscar insumo por ítem o nombre" : "Buscar producto por ítem o nombre");
         const estado = document.createElement("small");
         estado.setAttribute("role", "status");
-        tr.children[0].append(producto, estado);
+        const loteWrap = document.createElement("div");
+        loteWrap.className = "taller__lot-choice";
+        loteWrap.hidden = true;
+        const loteLabel = document.createElement("span");
+        loteLabel.className = "taller__lot-label";
+        loteLabel.textContent = "Lote requerido";
+        tr.children[0].append(producto, loteWrap, estado);
         const lote = document.createElement("select");
-        lote.setAttribute("aria-label", "Lote");
-        tr.children[1].appendChild(lote);
+        lote.setAttribute("aria-label", "Lote del producto");
+        loteWrap.append(loteLabel, lote);
         const cantidad = document.createElement("input");
         cantidad.type = "number"; cantidad.min = "0.0001"; cantidad.step = "0.0001";
         cantidad.placeholder = "0,0000";
@@ -245,9 +251,10 @@
         };
         tr.lastElementChild.appendChild(quitar);
         el(grupo === "insumos" ? "Insumos" : "Productos").appendChild(tr);
-        fila.tr = tr; fila.estado = estado;
+        fila.tr = tr; fila.estado = estado; fila.loteWrap = loteWrap;
         fila.producto = selector(producto, "Ítem o nombre...", "productos", () => ({ bodega: bodega(grupo) }), () => {
             fila.modificado = false; fila.precio = "";
+            fila.manejaLote = false; fila.loteWrap.hidden = true;
             if (fila.precioInput) fila.precioInput.value = "";
             actualizarFila(fila, true);
         });
@@ -280,11 +287,13 @@
         try {
             if (recargarLotes) {
                 fila.lote.clear(true); fila.lote.clearOptions();
+                fila.loteWrap.hidden = true;
                 const respuestaLotes = await catalogo("lotes", { item, bodega: bodega(fila.grupo),
                     solo_con_existencia: fila.grupo === "insumos" ? "true" : "false" });
                 if (version !== fila.version || actual !== generacion) return;
                 const lotes = Array.isArray(respuestaLotes) ? respuestaLotes : respuestaLotes.data;
                 fila.manejaLote = Array.isArray(respuestaLotes) ? lotes.length > 0 : respuestaLotes.maneja_lote;
+                fila.loteWrap.hidden = !fila.manejaLote;
                 fila.lote.addOptions(lotes.map((dato) => ({ ...dato, etiqueta: `${dato.codigo} · ${dato.descripcion}` })));
                 if (fila.loteInicial) { fila.lote.setValue(fila.loteInicial, true); fila.loteInicial = null; }
             }

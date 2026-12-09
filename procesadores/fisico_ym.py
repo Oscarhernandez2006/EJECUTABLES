@@ -9,7 +9,8 @@ from . import siesa
 from .inventario_documentos import numero, texto
 
 
-COLUMNAS = ("CIA", "NUMERO", "BODEGA", "UBICACION", "LOTE", "REF", "TALLA", "CONTEO I")
+COLUMNAS = ("CIA", "NUMERO", "BODEGA", "UBICACION", "LOTE", "REFERENCIA", "TALLA", "CANT")
+ALIAS_COLUMNAS = {"REF": "REFERENCIA", "CONTEO I": "CANT"}
 
 
 def cantidad_conteo(valor):
@@ -31,6 +32,10 @@ def cantidad_conteo(valor):
 def generar(datos, empresa_id):
     if not empresa_id:
         raise ValueError("Debes seleccionar la empresa.")
+    renombrar = {anterior: actual for anterior, actual in ALIAS_COLUMNAS.items()
+                 if anterior in datos.columns and actual not in datos.columns}
+    if renombrar:
+        datos = datos.rename(columns=renombrar)
     faltantes = [columna for columna in COLUMNAS if columna not in datos.columns]
     if faltantes:
         raise ValueError("Faltan columnas en Hoja1: " + ", ".join(faltantes) + ".")
@@ -49,9 +54,9 @@ def generar(datos, empresa_id):
             bodega = texto(fila["BODEGA"], "BODEGA", 5)
             ubicacion = texto(fila["UBICACION"], "UBICACION", 10, obligatorio=False)
             lote = texto(fila["LOTE"], "LOTE", 15, obligatorio=False).strip()
-            referencia = texto(fila["REF"], "REF", 50)
+            referencia = texto(fila["REFERENCIA"], "REFERENCIA", 50)
             talla = texto(fila["TALLA"], "TALLA", 20, obligatorio=False)
-            conteo = cantidad_conteo(fila["CONTEO I"])
+            conteo = cantidad_conteo(fila["CANT"])
         except ValueError as exc:
             raise ValueError(f"Hoja1 · fila {consecutivo}: {exc}") from exc
         linea = (
@@ -72,7 +77,7 @@ def procesar(excel_path, work_dir, empresa_id=None, hojas=None):
     if hojas is None:
         datos = siesa.leer_hoja(
             excel_path, "Hoja1",
-            dtype={columna: str for columna in ("CIA", "BODEGA", "UBICACION", "LOTE", "REF", "TALLA")},
+            dtype={columna: str for columna in ("CIA", "BODEGA", "UBICACION", "LOTE", "REFERENCIA", "REF", "TALLA")},
         )
     else:
         datos = siesa.hoja_df(hojas, "Hoja1").copy()

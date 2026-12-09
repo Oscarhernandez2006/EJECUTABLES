@@ -23,7 +23,7 @@
         <div class="taller__section-head"><div><span class="taller__tag">SAI</span><h3 id="tallerTituloInsumos">Insumos</h3><span class="taller__count" id="tallerInsumosCuenta">0 ítems</span></div>
             <button type="button" class="btn btn--ghost" id="tallerAgregarInsumo"><i data-lucide="plus"></i> Añadir insumo</button></div>
         <div class="taller__scroll" tabindex="0" role="region" aria-label="Movimientos de insumos"><table class="taller__table taller__table--insumos"><colgroup><col class="taller__col-producto"><col class="taller__col-lote"><col class="taller__col-stock"><col class="taller__col-cantidad"><col class="taller__col-um"><col class="taller__col-costo"><col class="taller__col-total"><col class="taller__col-acciones"></colgroup><thead><tr>
-            <th scope="col">Ítem / producto</th><th scope="col">Lote</th><th scope="col" class="taller__numeric" title="Existencia a la fecha seleccionada">Existencia</th>
+            <th scope="col">Ítem / producto</th><th scope="col"><span class="taller__sr">Lote cuando aplica</span></th><th scope="col" class="taller__numeric" title="Existencia a la fecha seleccionada">Existencia</th>
             <th scope="col" class="taller__numeric">Cantidad</th><th scope="col">UM</th><th scope="col" class="taller__numeric" title="Costo promedio unitario (INS), consultado en Siesa"><span class="taller__locked"><i data-lucide="lock-keyhole"></i> Costo promedio</span></th>
             <th scope="col" class="taller__numeric">Costo total</th><th scope="col"><span class="taller__sr">Acciones</span></th>
         </tr></thead><tbody id="tallerInsumos"></tbody></table></div>
@@ -32,7 +32,7 @@
         <div class="taller__section-head"><div><span class="taller__tag taller__tag--entry">EIN</span><h3 id="tallerTituloProductos">Productos terminados</h3><span class="taller__count" id="tallerProductosCuenta">0 ítems</span></div>
             <button type="button" class="btn btn--ghost" id="tallerAgregarProducto"><i data-lucide="plus"></i> Añadir producto</button></div>
         <div class="taller__scroll" tabindex="0" role="region" aria-label="Movimientos de productos terminados"><table class="taller__table taller__table--productos"><colgroup><col class="taller__col-producto"><col class="taller__col-lote"><col class="taller__col-stock"><col class="taller__col-cantidad"><col class="taller__col-um"><col class="taller__col-precio"><col class="taller__col-participacion"><col class="taller__col-costo"><col class="taller__col-total"><col class="taller__col-acciones"></colgroup><thead><tr>
-            <th scope="col">Ítem / producto</th><th scope="col">Lote</th><th scope="col" class="taller__numeric">Existencia</th>
+            <th scope="col">Ítem / producto</th><th scope="col"><span class="taller__sr">Lote cuando aplica</span></th><th scope="col" class="taller__numeric">Existencia</th>
             <th scope="col" class="taller__numeric">Cantidad</th><th scope="col">UM</th><th scope="col" class="taller__numeric">P. venta</th>
             <th scope="col" class="taller__numeric" title="Participación sobre la cantidad de insumos">Part. %</th><th scope="col" class="taller__numeric" title="Costo unitario distribuido">Costo / UM</th><th scope="col" class="taller__numeric">Venta total</th>
             <th scope="col"><span class="taller__sr">Acciones</span></th>

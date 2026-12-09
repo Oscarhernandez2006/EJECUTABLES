@@ -387,9 +387,9 @@ HOJAS_MANUALES["inventario_fisico"] = [
         {"clave": "BODEGA", "etiqueta": "Bodega", "tipo": "text"},
         {"clave": "UBICACION", "etiqueta": "Ubicación", "tipo": "text", "opcional": True},
         {"clave": "LOTE", "etiqueta": "Lote", "tipo": "text", "opcional": True},
-        {"clave": "REF", "etiqueta": "Referencia Siesa", "tipo": "text"},
+        {"clave": "REFERENCIA", "etiqueta": "Referencia Siesa", "tipo": "text"},
         {"clave": "TALLA", "etiqueta": "Talla / extensión 1", "tipo": "text", "opcional": True},
-        {"clave": "CONTEO I", "etiqueta": "Conteo I (se envía como conteo 3)", "tipo": "text"},
+        {"clave": "CANT", "etiqueta": "Cantidad (se envía como conteo 3)", "tipo": "number"},
     ]},
 ]
 for _proceso in ("taller", "siinv"):

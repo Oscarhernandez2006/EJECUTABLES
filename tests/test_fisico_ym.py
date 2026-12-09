@@ -6,19 +6,29 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pandas as pd
+import openpyxl
 
 from procesadores import fisico_ym, siesa
-from app import app
+from app import PLANTILLAS_DIR, app
 
 
 def fila(**cambios):
     valores = {"CIA": "004", "NUMERO": 14, "BODEGA": "00107", "UBICACION": "A01",
-               "LOTE": "0001-001", "REF": "000123", "TALLA": "01", "CONTEO I": "12.3456"}
+               "LOTE": "0001-001", "REFERENCIA": "000123", "TALLA": "01", "CANT": "12.3456"}
     valores.update(cambios)
     return valores
 
 
 class FisicoYMTests(unittest.TestCase):
+    def test_plantilla_descargable_usa_encabezados_de_fabian(self):
+        libro = openpyxl.load_workbook(f"{PLANTILLAS_DIR}/FISICO.xlsx", read_only=True, data_only=True)
+        try:
+            encabezados = [celda.value for celda in next(libro["Hoja1"].iter_rows(min_row=1, max_row=1))]
+        finally:
+            libro.close()
+        self.assertEqual(encabezados, ["CIA", "NUMERO", "BODEGA", "UBICACION", "LOTE",
+                                       "REFERENCIA", "TALLA", "CANT"])
+
     def test_posiciones_de_registro_412_y_conteo_3(self):
         trama = fisico_ym.generar(pd.DataFrame([fila()]), "4")
         self.assertEqual(trama[0], "000000100000001004")
@@ -36,16 +46,15 @@ class FisicoYMTests(unittest.TestCase):
         self.assertEqual(registro[293:313].strip(), "01")
 
     def test_rechaza_empresa_datos_y_anchos_invalidos(self):
-        for cambios in ({"CIA": "3"}, {"CIA": None}, {"REF": "X" * 51},
-                        {"LOTE": "X" * 16}, {"NUMERO": 0}, {"CONTEO I": None},
-                        {"CONTEO I": -1}, {"CONTEO I": "Infinity"},
-                        {"CONTEO I": "100000000000"}):
+        for cambios in ({"CIA": "3"}, {"CIA": None}, {"REFERENCIA": "X" * 51},
+                {"LOTE": "X" * 16}, {"NUMERO": 0}, {"CANT": None},
+                {"CANT": -1}, {"CANT": "Infinity"}, {"CANT": "100000000000"}):
             with self.subTest(cambios=cambios), self.assertRaises(ValueError):
                 fisico_ym.generar(pd.DataFrame([fila(**cambios)]), "4")
 
     def test_acepta_cero_y_campos_opcionales_vacios(self):
         registro = fisico_ym.generar(pd.DataFrame([fila(LOTE=None, UBICACION=None, TALLA=None,
-                                                         **{"CONTEO I": 0})]), "4")[1]
+                                 CANT=0)]), "4")[1]
         self.assertEqual(registro[86:111], " " * 25)
         self.assertEqual(Decimal(registro[152:168]), 0)
 
@@ -55,6 +64,12 @@ class FisicoYMTests(unittest.TestCase):
         )[1]
         self.assertEqual(registro[96:111], "25599-314" + " " * 6)
         self.assertEqual(len(registro), 333)
+
+    def test_acepta_encabezados_anteriores_por_compatibilidad(self):
+        antigua = pd.DataFrame([fila()]).rename(columns={"REFERENCIA": "REF", "CANT": "CONTEO I"})
+        registro = fisico_ym.generar(antigua, "4")[1]
+        self.assertEqual(registro[223:273].strip(), "000123")
+        self.assertEqual(Decimal(registro[152:168]), Decimal("12.3456"))
 
     def test_excel_envia_a_siesa_y_conserva_descarga_trama(self):
         with tempfile.TemporaryDirectory() as work_dir:

@@ -49,13 +49,14 @@ de costos. Solo admite documentos `SIN`.
 #### Inventario físico
 
 En **Inventario > Inventario físico** se carga la plantilla `FISICO.xlsx` o se
-diligencia la tabla manual. Selecciona la empresa y usa la hoja `Hoja1` con los
-encabezados `CIA`, `NUMERO`, `BODEGA`, `UBICACION`, `LOTE`, `REF`, `TALLA` y
-`CONTEO I`. `NUMERO` es el número del inventario físico existente en Siesa;
-`REF` es la referencia Siesa. Ubicación, lote y talla pueden quedar vacíos.
-En Excel, `CIA` es obligatoria y debe coincidir con la empresa seleccionada;
-en modo manual, si se deja vacía se toma del selector. Escribe códigos como
-texto para conservar ceros iniciales.
+diligencia la tabla manual. La hoja `Hoja1` usa los mismos encabezados que
+`PLANTILLAY.xlsx`: `CIA`, `NUMERO`, `BODEGA`, `UBICACION`, `LOTE`, `REFERENCIA`,
+`TALLA` y `CANT`. `NUMERO` es el número del inventario físico existente en
+Siesa; `REFERENCIA` es la referencia Siesa y `CANT` alimenta el tercer conteo.
+Ubicación, lote y talla pueden quedar vacíos. En Excel, `CIA` debe coincidir con
+la empresa seleccionada; en modo manual, si se deja vacía se toma del selector.
+Por compatibilidad, también se aceptan los encabezados anteriores `REF` y
+`CONTEO I`. Escribe los códigos como texto para conservar ceros iniciales.
 
 El proceso genera y descarga `FISICO.TXT` con registros **412 versión 2** de
 333 caracteres y también lo importa a Siesa mediante el cliente SOAP compartido
@@ -70,6 +71,9 @@ se toman de la configuración central del servicio; no usar las credenciales
 incrustadas en copias antiguas del ejecutable. Las pruebas locales simulan el
 SOAP y no importan documentos reales.
 
+En Taller, el campo de lote se muestra dentro de la fila solo para ítems cuyo
+catálogo indica que manejan lotes; si aplica, seleccionar uno sigue siendo
+obligatorio antes de calcular o importar.
 En modo Excel se conservan los valores originales de unidad de negocio (`001`)
 y tercero (`900326452` para Taller, `generico` para SIINV). El modo manual permite
 especificarlos. Los documentos se envían por lotes sin partir un documento ni

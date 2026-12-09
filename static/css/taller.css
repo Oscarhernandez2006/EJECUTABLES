@@ -60,13 +60,16 @@
 .taller__table--insumos { min-width: 900px; }
 .taller__table--productos { min-width: 1060px; }
 .taller__table .taller__col-producto { width: 24%; }
-.taller__table--insumos .taller__col-lote { width: 14%; }
+.taller__table .taller__col-lote, .taller__table th:nth-child(2), .taller__table td:nth-child(2) { display: none; width: 0; }
+.taller__table--insumos .taller__col-producto { width: 38%; }
+.taller__table--insumos .taller__col-lote { width: 0; }
 .taller__table--insumos .taller__col-stock, .taller__table--insumos .taller__col-cantidad { width: 10%; }
 .taller__table--insumos .taller__col-um { width: 4%; }
 .taller__table--insumos .taller__col-costo { width: 16%; }
 .taller__table--insumos .taller__col-total { width: 17%; }
 .taller__table--insumos .taller__col-acciones { width: 5%; }
-.taller__table--productos .taller__col-lote { width: 12%; }
+.taller__table--productos .taller__col-producto { width: 36%; }
+.taller__table--productos .taller__col-lote { width: 0; }
 .taller__table--productos .taller__col-stock { width: 8%; }
 .taller__table--productos .taller__col-cantidad { width: 9%; }
 .taller__table--productos .taller__col-um { width: 4%; }
@@ -81,9 +84,14 @@
 .taller__table td:has(> input:focus), .taller__table td:has(.ts-wrapper.focus) { background: #e7f4ec; }
 .taller__table td:nth-child(3), .taller__table td:nth-child(6), .taller__table td:nth-child(7), .taller__table td:nth-child(8), .taller__table td:nth-child(9), .taller__numeric { text-align: right; }
 .taller__table td:nth-child(5) { color: #7f8e85; font-size: 10px; text-align: center; }
-.taller__table td:first-child small { display: block; color: #6a7c70; margin-top: 5px; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.taller__table td:first-child > small { display: block; color: #6a7c70; margin-top: 5px; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .taller__table small[data-estado=error], .taller__table small[data-estado=warning] { color: #a54f42; }
 .taller__table small:empty { display: none !important; }
+.taller__lot-choice { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px; margin-top: 6px; }
+.taller__lot-choice[hidden] { display: none !important; }
+.taller__lot-label { color: #718278; font-size: 9px; font-weight: 600; }
+.taller__lot-choice .ts-wrapper.single .ts-control { min-height: 30px; padding: 5px 20px 5px 7px; font-size: 10px; background: #f9fbf9; }
+.taller__lot-choice .ts-control .item { font-size: 10px; }
 .taller__table output { display: block; padding: 10px 1px 5px; white-space: nowrap; color: #4a6255; font-size: 11px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .taller__table input[type=number] { text-align: right; font-weight: 600; background: #fff; }
 .taller__table .ts-wrapper.single .ts-control { min-height: 36px; padding: 8px 22px 8px 8px; }
