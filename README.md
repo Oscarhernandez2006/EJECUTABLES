@@ -90,7 +90,8 @@ personales ni la conexión de pruebas incrustadas en los scripts de escritorio.
 
 Al seleccionar **Inventario > Taller** y una empresa se abre la captura
 interactiva. **Cargar Excel** conserva el flujo de importación anterior.
-Centro, lista de precios, bodegas, productos y lotes usan selectores buscables.
+Centro, lista de precios, bodegas y productos usan selectores buscables; el
+Taller no presenta selector de lote.
 La búsqueda de productos admite código, referencia o descripción desde un carácter y
 espera 300 ms entre consultas; se cancelan búsquedas anteriores. No se usa un
 catálogo Excel como reemplazo de una consulta real.
@@ -103,10 +104,12 @@ selecciona y avanza. Escape conserva cerrado el buscador aunque llegue una
 respuesta pendiente. Enter al final de una fila con producto y cantidad crea
 otra fila del mismo grupo; los valores calculados no reciben el foco.
 
-Las cantidades y el precio de venta son editables. El costo promedio de los
-insumos, la existencia a la fecha y la UM provienen exclusivamente del servidor.
-Al validar, exportar e importar se consultan nuevamente en Siesa; se comprueba
-el consumo acumulado por empresa, bodega, ítem y lote. La confirmación identifica
+Las cantidades y el precio de venta son editables. El Taller no solicita lote:
+consulta existencia total y costo promedio general por bodega al corte de hoy,
+y envía los movimientos con `LOTE` vacío. El costo promedio, la existencia y la
+UM provienen exclusivamente del servidor. Al validar, exportar e importar se
+consultan nuevamente en Siesa; se comprueba el consumo acumulado por empresa,
+bodega e ítem. La confirmación identifica
 los datos consultados: si cambian antes de importar se exige validar otra vez.
 Esta comprobación no reserva inventario; Siesa debe validar la disponibilidad
 al contabilizar. No se reintentan importaciones automáticamente.
@@ -207,13 +210,12 @@ Se muestran `avisos` e `incluye_impuestos`. El precio se usa tal como lo devuelv
 Siesa, sin inventar una tasa ni descontar impuestos; la utilidad es proyectada
 sobre esa misma base. La UM del precio debe coincidir con la de inventario.
 
-Los lotes de insumos se consultan con `solo_con_existencia=true`; los de destino,
-con `false`, para incluir lotes activos sin saldo en la bodega. Se conserva
-`maneja_lote`: si es verdadero se exige un lote activo incluso cuando la lista
-está vacía. Si es falso no se acepta lote. La creación de lotes mediante el
-conector 0403 **no está implementada**: crear antes el lote en Siesa; todos los
-endpoints REST usados aquí siguen siendo de solo lectura. El envío SAI/EIN
-conserva el conector de importación existente.
+El Taller no llama al endpoint `/lotes` ni asigna un lote automáticamente.
+Consulta `detalle-item` sin el parámetro `lote`, de modo que existencia y costo
+se valoran a nivel de bodega. El endpoint de lotes sigue disponible para otras
+integraciones, pero no se usa en este ejecutable. El envío SAI/EIN conserva el
+conector de importación existente. Si Siesa exige lote para un ítem concreto,
+se muestra su rechazo; no se sustituye por un lote arbitrario.
 
 #### Compatibilidad con consultas SOAP de lectura
 

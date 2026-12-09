@@ -137,14 +137,16 @@ class TallerSiesaTests(unittest.TestCase):
 
     @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
     @patch.object(taller_siesa, "consultar", side_effect=consulta_fria)
-    def test_captura_fria_permite_terminado_sin_costo_y_exige_lote(self, consultar, hoy):
+    def test_taller_no_consulta_lotes_y_pide_costo_general_por_bodega(self, consultar, hoy):
         payload = captura_fria()
         hojas, _, _ = taller_siesa.preparar_captura(payload)
         self.assertEqual(hojas["Hoja1"][0]["COSTO UNITARIO"], 2580.44)
-        for lote in ("", "inexistente"):
-            payload["talleres"][0]["insumos"][0]["lote"] = lote
-            with self.assertRaisesRegex(ValueError, "lote activo"):
-                taller_siesa.preparar_captura(payload)
+        self.assertTrue(all(not fila["LOTE"] for fila in hojas["Hoja1"]))
+        llamadas = consultar.call_args_list
+        self.assertFalse(any(llamada.args[0] == "lotes" for llamada in llamadas))
+        detalles = [llamada.args[1] for llamada in llamadas if llamada.args[0] == "detalle"]
+        self.assertEqual(len(detalles), 2)
+        self.assertTrue(all(not detalle["lote"] for detalle in detalles))
 
     @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
     def test_captura_fria_rechaza_costo_ausente_pero_no_cero_real(self, hoy):
@@ -216,10 +218,11 @@ class TallerSiesaTests(unittest.TestCase):
         }
         with patch.dict(os.environ, {"SIESA_CONSULTAS_API_KEY": "prueba"}), \
              patch.object(taller_siesa, "fecha_hoy", return_value="20261123"), \
-             patch.object(taller_siesa.requests, "get", return_value=respuesta):
+             patch.object(taller_siesa.requests, "get", return_value=respuesta) as get:
             detalle = taller_siesa.consultar("detalle", {"empresa": "8", "fecha": "20261123", "item": "52"})
             self.assertFalse(detalle["tiene_costo"])
             self.assertEqual(detalle["costo_promedio"], 0)
+            self.assertNotIn("lote", get.call_args.kwargs["params"])
             with self.assertRaisesRegex(ValueError, "hoy"):
                 taller_siesa.consultar("detalle", {"empresa": "8", "fecha": "20261122", "item": "52"})
 

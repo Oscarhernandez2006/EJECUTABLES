@@ -36,9 +36,14 @@
 .taller .ts-wrapper.focus .ts-control { outline: 2px solid var(--taller-focus); outline-offset: 1px; border-color: var(--taller-focus); }
 .taller .ts-control input { min-height: 0; border: 0; border-radius: 0; background: transparent; padding: 0 !important; font-size: 12px; color: var(--taller-ink); }
 .taller .ts-control input:focus { outline: 0; }
-.taller .ts-control .item { display: flex; align-items: flex-start; gap: 7px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.taller .ts-control .item { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; max-width: 100%; min-width: 0; overflow: hidden; line-height: 1.45; }
+.taller .ts-wrapper.single.has-items .ts-control { display: flex; flex-wrap: nowrap; overflow: hidden; }
+.taller .ts-wrapper.single.has-items .ts-control > .item { flex: 0 1 auto; max-width: calc(100% - 28px); }
+.taller .ts-wrapper.single.has-items .ts-control > input { flex: 0 0 1px; width: 1px !important; min-width: 1px !important; padding: 0 !important; opacity: 0; }
+.taller .ts-wrapper.single.has-items.focus .ts-control > .item { max-width: 55%; }
+.taller .ts-wrapper.single.has-items.focus .ts-control > input { flex: 1 1 90px; width: 90px !important; min-width: 35px !important; opacity: 1; }
 .taller__option-code { flex: 0 0 auto; color: #3e6e5a; font-weight: 600; font-variant-numeric: tabular-nums; }
-.taller__option-label { min-width: 0; overflow-wrap: anywhere; }
+.taller__option-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .taller .clear-button { color: #8b9b93; font-size: 16px; }
 .taller-dropdown { border: 1px solid #c5d6cd; border-radius: 6px; background: white; font-size: 12px; max-width: calc(100vw - 24px); box-shadow: 0 6px 20px #163c291a; z-index: 10000; }
 .taller-dropdown .option { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -57,41 +62,33 @@
 .taller__count { font-size: 10px; color: #7d8c83; font-variant-numeric: tabular-nums; }
 .taller__scroll { position: relative; overflow-x: auto; width: 100%; border-top: 1px solid var(--taller-line); border-bottom: 1px solid var(--taller-line); background: #fff; scrollbar-color: #bfcec5 #f0f4f1; scrollbar-width: thin; }
 .taller__table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; text-align: left; }
-.taller__table--insumos { min-width: 900px; }
-.taller__table--productos { min-width: 1060px; }
-.taller__table .taller__col-producto { width: 24%; }
-.taller__table .taller__col-lote, .taller__table th:nth-child(2), .taller__table td:nth-child(2) { display: none; width: 0; }
-.taller__table--insumos .taller__col-producto { width: 38%; }
-.taller__table--insumos .taller__col-lote { width: 0; }
+.taller__table--insumos { min-width: 820px; }
+.taller__table--productos { min-width: 960px; }
+.taller__table .taller__col-producto { width: 34%; }
 .taller__table--insumos .taller__col-stock, .taller__table--insumos .taller__col-cantidad { width: 10%; }
 .taller__table--insumos .taller__col-um { width: 4%; }
 .taller__table--insumos .taller__col-costo { width: 16%; }
-.taller__table--insumos .taller__col-total { width: 17%; }
+.taller__table--insumos .taller__col-total { width: 21%; }
 .taller__table--insumos .taller__col-acciones { width: 5%; }
-.taller__table--productos .taller__col-producto { width: 36%; }
-.taller__table--productos .taller__col-lote { width: 0; }
+.taller__table--productos .taller__col-producto { width: 31%; }
 .taller__table--productos .taller__col-stock { width: 8%; }
 .taller__table--productos .taller__col-cantidad { width: 9%; }
 .taller__table--productos .taller__col-um { width: 4%; }
-.taller__table--productos .taller__col-precio, .taller__table--productos .taller__col-total { width: 11%; }
+.taller__table--productos .taller__col-precio { width: 12%; }
 .taller__table--productos .taller__col-participacion { width: 7%; }
 .taller__table--productos .taller__col-costo { width: 10%; }
+.taller__table--productos .taller__col-total { width: 15%; }
 .taller__table--productos .taller__col-acciones { width: 4%; }
 .taller__table th { background: #f0f5f2; font-size: 10px; font-weight: 600; color: #5b7366; padding: 10px 8px; line-height: 1.4; height: 38px; overflow-wrap: anywhere; }
 .taller__table td { position: relative; border-top: 1px solid #e8eee9; padding: 9px 7px; vertical-align: top; font-variant-numeric: tabular-nums; height: 59px; }
 .taller__table tbody tr:nth-child(even) { background: #fbfcfb; }
 .taller__table tbody tr:focus-within { background: #f0f8f3; }
 .taller__table td:has(> input:focus), .taller__table td:has(.ts-wrapper.focus) { background: #e7f4ec; }
-.taller__table td:nth-child(3), .taller__table td:nth-child(6), .taller__table td:nth-child(7), .taller__table td:nth-child(8), .taller__table td:nth-child(9), .taller__numeric { text-align: right; }
-.taller__table td:nth-child(5) { color: #7f8e85; font-size: 10px; text-align: center; }
+.taller__table--insumos td:nth-child(2), .taller__table--insumos td:nth-child(5), .taller__table--insumos td:nth-child(6), .taller__table--productos td:nth-child(2), .taller__table--productos td:nth-child(5), .taller__table--productos td:nth-child(6), .taller__table--productos td:nth-child(7), .taller__table--productos td:nth-child(8), .taller__numeric { text-align: right; }
+.taller__table--insumos td:nth-child(4), .taller__table--productos td:nth-child(4) { color: #7f8e85; font-size: 10px; text-align: center; }
 .taller__table td:first-child > small { display: block; color: #6a7c70; margin-top: 5px; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .taller__table small[data-estado=error], .taller__table small[data-estado=warning] { color: #a54f42; }
 .taller__table small:empty { display: none !important; }
-.taller__lot-choice { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px; margin-top: 6px; }
-.taller__lot-choice[hidden] { display: none !important; }
-.taller__lot-label { color: #718278; font-size: 9px; font-weight: 600; }
-.taller__lot-choice .ts-wrapper.single .ts-control { min-height: 30px; padding: 5px 20px 5px 7px; font-size: 10px; background: #f9fbf9; }
-.taller__lot-choice .ts-control .item { font-size: 10px; }
 .taller__table output { display: block; padding: 10px 1px 5px; white-space: nowrap; color: #4a6255; font-size: 11px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .taller__table input[type=number] { text-align: right; font-weight: 600; background: #fff; }
 .taller__table .ts-wrapper.single .ts-control { min-height: 36px; padding: 8px 22px 8px 8px; }

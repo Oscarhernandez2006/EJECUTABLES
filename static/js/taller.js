@@ -200,33 +200,24 @@
     }
     function bodega(grupo) { return controles[grupo === "insumos" ? "Origen" : "Destino"]?.getValue() || ""; }
     function agregar(grupo, inicial = null) {
-        const fila = { grupo, detalle: null, version: 0, cantidad: inicial?.cantidad || "", precio: "", modificado: false, manejaLote: false };
+        const fila = { grupo, detalle: null, version: 0, cantidad: inicial?.cantidad || "", precio: "", modificado: false };
         const tr = document.createElement("tr");
-        const columnas = grupo === "insumos" ? 8 : 10;
+        const columnas = grupo === "insumos" ? 7 : 9;
         for (let indice = 0; indice < columnas; indice++) tr.appendChild(document.createElement("td"));
         const producto = document.createElement("select");
         producto.setAttribute("aria-label", grupo === "insumos" ? "Buscar insumo por ítem o nombre" : "Buscar producto por ítem o nombre");
         const estado = document.createElement("small");
         estado.setAttribute("role", "status");
-        const loteWrap = document.createElement("div");
-        loteWrap.className = "taller__lot-choice";
-        loteWrap.hidden = true;
-        const loteLabel = document.createElement("span");
-        loteLabel.className = "taller__lot-label";
-        loteLabel.textContent = "Lote requerido";
-        tr.children[0].append(producto, loteWrap, estado);
-        const lote = document.createElement("select");
-        lote.setAttribute("aria-label", "Lote del producto");
-        loteWrap.append(loteLabel, lote);
+        tr.children[0].append(producto, estado);
         const cantidad = document.createElement("input");
         cantidad.type = "number"; cantidad.min = "0.0001"; cantidad.step = "0.0001";
         cantidad.placeholder = "0,0000";
         cantidad.value = fila.cantidad; cantidad.setAttribute("aria-label", "Cantidad");
-        tr.children[3].appendChild(cantidad);
+        tr.children[2].appendChild(cantidad);
         fila.cantidadInput = cantidad;
-        cantidad.dataset.tallerCol = "2";
+        cantidad.dataset.tallerCol = "1";
         cantidad.addEventListener("input", () => { fila.cantidad = cantidad.value; error(); recalcular(); });
-        for (const indice of grupo === "insumos" ? [2, 4, 5, 6] : [2, 4, 6, 7, 8]) {
+        for (const indice of grupo === "insumos" ? [1, 3, 4, 5] : [1, 3, 5, 6, 7]) {
             tr.children[indice].appendChild(document.createElement("output"));
         }
         if (grupo === "productos") {
@@ -238,42 +229,36 @@
                 fila.precio = precio.value; fila.modificado = true; error(); recalcular();
             });
             fila.precioInput = precio;
-            precio.dataset.tallerCol = "3";
-            tr.children[5].appendChild(precio);
+            precio.dataset.tallerCol = "2";
+            tr.children[4].appendChild(precio);
         }
         const quitar = document.createElement("button");
         quitar.type = "button"; quitar.className = "taller__icon";
         quitar.title = "Quitar fila"; quitar.setAttribute("aria-label", "Quitar fila");
         quitar.innerHTML = '<i data-lucide="trash-2"></i>';
         quitar.onclick = () => {
-            fila.version++; fila.producto.destroy(); fila.lote.destroy(); tr.remove();
+            fila.version++; fila.producto.destroy(); tr.remove();
             filas[grupo].splice(filas[grupo].indexOf(fila), 1); recalcular();
         };
         tr.lastElementChild.appendChild(quitar);
         el(grupo === "insumos" ? "Insumos" : "Productos").appendChild(tr);
-        fila.tr = tr; fila.estado = estado; fila.loteWrap = loteWrap;
+        fila.tr = tr; fila.estado = estado;
         fila.producto = selector(producto, "Ítem o nombre...", "productos", () => ({ bodega: bodega(grupo) }), () => {
             fila.modificado = false; fila.precio = "";
-            fila.manejaLote = false; fila.loteWrap.hidden = true;
             if (fila.precioInput) fila.precioInput.value = "";
-            actualizarFila(fila, true);
+            actualizarFila(fila);
         });
-        fila.lote = selector(lote, "Sin lote", "lotes", () => ({ item: fila.producto.getValue(), bodega: bodega(grupo),
-            solo_con_existencia: grupo === "insumos" ? "true" : "false" }),
-            () => actualizarFila(fila));
         fila.producto.control_input.dataset.tallerCol = "0";
-        fila.lote.control_input.dataset.tallerCol = "1";
         filas[grupo].push(fila);
         if (inicial) {
             fila.producto.addOption({ codigo: inicial.item, descripcion: inicial.descripcion, etiqueta: `${inicial.item} · ${inicial.descripcion}` });
             fila.producto.setValue(inicial.item, true);
             fila.precio = inicial.precio_venta ?? ""; fila.modificado = grupo === "productos" && (inicial.precio_editado ?? true);
-            fila.loteInicial = inicial.lote;
-            actualizarFila(fila, true);
+            actualizarFila(fila);
         }
         iconos(); recalcular();
     }
-    async function actualizarFila(fila, recargarLotes = false) {
+    async function actualizarFila(fila) {
         const version = ++fila.version;
         const actual = generacion;
         const item = fila.producto.getValue();
@@ -285,25 +270,7 @@
         fila.estado.textContent = "Consultando...";
         fila.tr.setAttribute("aria-busy", "true");
         try {
-            if (recargarLotes) {
-                fila.lote.clear(true); fila.lote.clearOptions();
-                fila.loteWrap.hidden = true;
-                const respuestaLotes = await catalogo("lotes", { item, bodega: bodega(fila.grupo),
-                    solo_con_existencia: fila.grupo === "insumos" ? "true" : "false" });
-                if (version !== fila.version || actual !== generacion) return;
-                const lotes = Array.isArray(respuestaLotes) ? respuestaLotes : respuestaLotes.data;
-                fila.manejaLote = Array.isArray(respuestaLotes) ? lotes.length > 0 : respuestaLotes.maneja_lote;
-                fila.loteWrap.hidden = !fila.manejaLote;
-                fila.lote.addOptions(lotes.map((dato) => ({ ...dato, etiqueta: `${dato.codigo} · ${dato.descripcion}` })));
-                if (fila.loteInicial) { fila.lote.setValue(fila.loteInicial, true); fila.loteInicial = null; }
-            }
-            if (fila.manejaLote && !fila.lote.getValue()) {
-                fila.estado.dataset.estado = "warning";
-                fila.estado.textContent = fila.lote.options && Object.keys(fila.lote.options).length
-                    ? "Selecciona un lote" : "Sin lotes disponibles. Crea el lote en Siesa antes del movimiento.";
-                return;
-            }
-            const detalle = await catalogo("detalle", { item, bodega: bodega(fila.grupo), lote: fila.lote.getValue() });
+            const detalle = await catalogo("detalle", { item, bodega: bodega(fila.grupo) });
             if (version !== fila.version || actual !== generacion) return;
             fila.detalle = detalle;
             if (!fila.modificado) fila.precio = detalle.tiene_precio === false ? "" : detalle.precio_venta;
@@ -328,12 +295,12 @@
     }
     function limpiarFilas() {
         for (const grupo of Object.keys(filas)) {
-            for (const fila of filas[grupo]) { fila.version++; fila.producto.destroy(); fila.lote.destroy(); fila.tr.remove(); }
+            for (const fila of filas[grupo]) { fila.version++; fila.producto.destroy(); fila.tr.remove(); }
             filas[grupo] = [];
         }
     }
     function datosFila(fila) {
-        return { item: fila.producto.getValue(), descripcion: fila.detalle?.descripcion || "", lote: fila.lote.getValue(),
+        return { item: fila.producto.getValue(), descripcion: fila.detalle?.descripcion || "", lote: "",
             bodega: bodega(fila.grupo), cantidad: Number(fila.cantidad), precio_venta: Number(fila.precio),
             precio_editado: fila.modificado, costo_promedio: fila.detalle?.costo_promedio, um: fila.detalle?.um };
     }
@@ -351,7 +318,7 @@
         const total = calcularLocal(insumos, productos);
         const consumos = new Map();
         for (const taller of pendientes) for (const fila of taller.insumos) {
-            const clave = [fila.bodega, fila.item, fila.lote].join("|");
+            const clave = [fila.bodega, fila.item].join("|");
             consumos.set(clave, (consumos.get(clave) || 0) + fila.cantidad);
         }
         let completo = configurado && !!controles.Centro?.getValue() && !!controles.Lista?.getValue();
@@ -363,20 +330,20 @@
                     const salida = fila.tr.children[indice].querySelector("output");
                     salida.textContent = valor; salida.title = valor;
                 };
-                pintar(2, fila.detalle ? decimal.format(fila.detalle.existencia) : "—");
-                pintar(4, fila.detalle?.um || "—");
+                pintar(1, fila.detalle ? decimal.format(fila.detalle.existencia) : "—");
+                pintar(3, fila.detalle?.um || "—");
                 let insuficiente = false;
                 if (grupo === "insumos") {
-                    const clave = [datos.bodega, datos.item, datos.lote].join("|");
+                    const clave = [datos.bodega, datos.item].join("|");
                     consumos.set(clave, (consumos.get(clave) || 0) + datos.cantidad);
                     insuficiente = !!fila.detalle && consumos.get(clave) > fila.detalle.existencia;
-                    pintar(5, fila.detalle?.tiene_costo === false ? "Sin costo" : fila.detalle ? moneda.format(datos.costo_promedio) : "—");
-                    pintar(6, fila.detalle && fila.detalle.tiene_costo !== false ? moneda.format(datos.cantidad * datos.costo_promedio) : "—");
+                    pintar(4, fila.detalle?.tiene_costo === false ? "Sin costo" : fila.detalle ? moneda.format(datos.costo_promedio) : "—");
+                    pintar(5, fila.detalle && fila.detalle.tiene_costo !== false ? moneda.format(datos.cantidad * datos.costo_promedio) : "—");
                     if (fila.detalle?.tiene_costo === false) completo = false;
                 } else {
-                    pintar(6, porcentaje(total.pesoInsumos ? datos.cantidad / total.pesoInsumos : 0));
-                    pintar(7, total.venta ? moneda.format(Math.round(datos.precio_venta * total.costo / total.venta * 100) / 100) : "—");
-                    pintar(8, moneda.format(datos.cantidad * datos.precio_venta));
+                    pintar(5, porcentaje(total.pesoInsumos ? datos.cantidad / total.pesoInsumos : 0));
+                    pintar(6, total.venta ? moneda.format(Math.round(datos.precio_venta * total.costo / total.venta * 100) / 100) : "—");
+                    pintar(7, moneda.format(datos.cantidad * datos.precio_venta));
                 }
                 fila.cantidadInput.setAttribute("aria-invalid", String(insuficiente || (fila.cantidad !== "" && Number(fila.cantidad) <= 0)));
                 fila.cantidadInput.title = insuficiente ? "Supera la existencia disponible, incluido el consolidado" : "Cantidad";
@@ -468,7 +435,7 @@
         for (const fila of [...filas.insumos, ...filas.productos]) {
             fila.cantidadInput.disabled = valor;
             if (fila.precioInput) fila.precioInput.disabled = valor;
-            if (valor) { fila.producto.disable(); fila.lote.disable(); } else { fila.producto.enable(); fila.lote.enable(); }
+            if (valor) fila.producto.disable(); else fila.producto.enable();
             fila.tr.querySelector("button.taller__icon").disabled = valor;
         }
         renderConsolidado();
@@ -551,10 +518,10 @@
         controles.Centro = selector(el("Centro"), "Centro de operación", "centros", () => ({}), cambiarCentro);
         controles.Lista = selector(el("Lista"), "Lista de precios", "listas", () => ({}), actualizarTodo);
         controles.Origen = selector(el("Origen"), "Bodega de insumos", "bodegas", () => ({}), () => {
-            filas.insumos.forEach((fila) => actualizarFila(fila, true));
+            filas.insumos.forEach((fila) => actualizarFila(fila));
         });
         controles.Destino = selector(el("Destino"), "Bodega de terminados", "bodegas", () => ({}), () => {
-            filas.productos.forEach((fila) => actualizarFila(fila, true));
+            filas.productos.forEach((fila) => actualizarFila(fila));
         });
         agregar("insumos"); agregar("productos"); renderConsolidado();
         const actual = generacion;
@@ -570,7 +537,7 @@
             el("Aviso").hidden = configurado && !soloHoy;
             el("Aviso").classList.toggle("is-warning", !configurado);
             el("Aviso").textContent = configurado
-                ? (soloHoy ? "Inventario al corte de hoy · Colombia" : "")
+                ? (soloHoy ? "Existencia y costo promedio general por bodega, sin lote · corte de hoy (Colombia)" : "")
                 : `Conexión de lectura pendiente. Falta configurar en este servidor: ${datos.faltantes.join(", ")}.`;
             if (configurado) await Promise.all([cargarControl("Centro", "centros"), cargarControl("Lista", "listas")]);
         } catch (fallo) { error(fallo.message); }

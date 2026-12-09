@@ -159,6 +159,9 @@ def consultar_rest(recurso, filtros, filtros_originales=None):
         raise ValueError("La API de consultas solo permite existencia y costo al corte de hoy (Colombia).")
     base, timeout = conexion_rest()
     parametros = dict(filtros)
+    if recurso == "detalle" and not parametros.get("lote"):
+        if "lote" in parametros:
+            parametros.pop("lote", None)
     if recurso == "lotes":
         parametros["solo_con_existencia"] = "true" if (filtros_originales or {}).get("solo_con_existencia", "true") in (True, "true") else "false"
     try:
@@ -246,7 +249,6 @@ def preparar_captura(payload):
     bodegas = {fila["codigo"] for fila in consultar("bodegas", filtros)}
     consumo = defaultdict(Decimal)
     detalles = {}
-    lotes_por_item = {}
     filas = []
     resumenes = []
     numeros = set()
@@ -267,20 +269,12 @@ def preparar_captura(payload):
                 if not isinstance(registro, dict):
                     raise ValueError("Movimiento no válido.")
                 consulta = contexto({**filtros, "bodega": registro.get("bodega", ""),
-                                     "item": registro.get("item", ""), "lote": registro.get("lote", "")})
+                                     "item": registro.get("item", "")})
                 if consulta["bodega"] not in bodegas or not consulta["item"]:
                     raise ValueError("Selecciona un ítem y una bodega válidos.")
-                if proveedor_consultas() == "rest":
-                    clave_lotes = (consulta["bodega"], consulta["item"], tipo)
-                    if clave_lotes not in lotes_por_item:
-                        lotes_por_item[clave_lotes] = consultar("lotes", {
-                            **consulta, "solo_con_existencia": "true" if tipo == "SAI" else "false"})
-                    lotes = lotes_por_item[clave_lotes]
-                    if lotes["maneja_lote"] and consulta["lote"] not in {fila["codigo"] for fila in lotes["data"]}:
-                        raise ValueError("Selecciona un lote activo válido. Los lotes nuevos deben crearse primero en Siesa.")
-                    if not lotes["maneja_lote"] and consulta["lote"]:
-                        raise ValueError("El ítem seleccionado no maneja lote.")
-                clave = (consulta["bodega"], consulta["item"], consulta["lote"])
+                # Taller calcula costo y existencia generales por bodega, sin desglose por lote.
+                consulta["lote"] = ""
+                clave = (consulta["bodega"], consulta["item"], "")
                 if clave not in detalles:
                     detalles[clave] = consultar("detalle", consulta)
                 detalle = detalles[clave]
@@ -295,10 +289,10 @@ def preparar_captura(payload):
                     consumo[clave] += cantidad
                     if consumo[clave] > Decimal(str(detalle["existencia"])):
                         raise ValueError(f"Existencia insuficiente para {detalle['descripcion']} "
-                                         f"en bodega {consulta['bodega']} y lote {consulta['lote'] or 'sin lote'}.")
+                                         f"en bodega {consulta['bodega']}.")
                 grupos[grupo].append({**detalle, "cantidad": cantidad, "precio_venta": precio})
                 filas.append({"CIA": filtros["empresa"], "CO": filtros["co"], "NUMERO": consecutivo,
-                              "TIPO_DOC": tipo, "LOTE": consulta["lote"], "REFERENCIA": detalle["referencia"],
+                              "TIPO_DOC": tipo, "LOTE": "", "REFERENCIA": detalle["referencia"],
                               "BODEGA": consulta["bodega"], "UM": detalle["um"], "CANT": cantidad,
                               "DESCRIPCION": detalle["descripcion"],
                               "COSTO PROMEDIO SIESA": detalle["costo_promedio"],
