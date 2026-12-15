@@ -25,7 +25,8 @@ def captura():
     return {"empresa": "4", "fecha": "20261123", "co": "407", "lista": "01", "talleres": [
         {"numero": 1, "insumos": [{"item": "4049", "bodega": "40702", "cantidad": 100,
                                     "costo_promedio": 1}],
-         "productos": [{"item": "4025", "bodega": "40702", "cantidad": 95, "precio_venta": 21000}]}]}
+         "productos": [{"item": "4025", "bodega": "40702", "cantidad": 95, "precio_venta": 21000,
+                        "precio_editado": True}]}]}
 
 
 def captura_fria():
@@ -149,6 +150,39 @@ class TallerSiesaTests(unittest.TestCase):
         self.assertTrue(all(not detalle["lote"] for detalle in detalles))
 
     @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
+    def test_fecha_anterior_es_fecha_documental_y_consultas_siguen_al_dia(self, hoy):
+        payload = captura_fria()
+        payload["fecha"] = "20261120"
+        llamadas = []
+        def simular(recurso, filtros):
+            llamadas.append((recurso, dict(filtros)))
+            return consulta_fria(recurso, filtros)
+        with patch.object(taller_siesa, "consultar", side_effect=simular), \
+             patch.object(taller_siesa, "DocumentosInventario") as documento:
+            hojas, _, _ = taller_siesa.preparar_captura(payload)
+        fechas_detalle = [filtros["fecha"] for recurso, filtros in llamadas if recurso == "detalle"]
+        self.assertEqual(fechas_detalle, ["20261123", "20261123"])
+        self.assertEqual(documento.call_args.args[2], "20261120")
+        self.assertTrue(hojas["Hoja1"])
+
+    @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
+    def test_base_promedio_general_usa_costo_promedio_para_terminados(self, hoy):
+        payload = captura_fria()
+        payload["base_precio"] = "promedio"
+        payload["talleres"][0]["productos"][0]["precio_editado"] = False
+        def simular(recurso, filtros):
+            datos = consulta_fria(recurso, filtros)
+            if recurso == "detalle":
+                datos["tiene_costo"] = True
+            return datos
+        with patch.object(taller_siesa, "consultar", side_effect=simular):
+            hojas, _, resumen = taller_siesa.preparar_captura(payload)
+        producto = next(fila for fila in hojas["Hoja1"] if fila["TIPO_DOC"] == "EIN")
+        self.assertEqual(producto["PRECIO DE  VENTA"], taller_siesa.Decimal("2580.44"))
+        self.assertEqual(taller_siesa.Decimal(str(resumen["venta_total"])),
+                 taller_siesa.Decimal("95") * taller_siesa.Decimal("2580.44"))
+
+    @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
     def test_captura_fria_rechaza_costo_ausente_pero_no_cero_real(self, hoy):
         def simular(recurso, filtros):
             datos = consulta_fria(recurso, filtros)
@@ -176,6 +210,7 @@ class TallerSiesaTests(unittest.TestCase):
             return datos
         with patch.object(taller_siesa, "consultar", side_effect=simular):
             payload = captura_fria()
+            payload["talleres"][0]["productos"][0]["precio_editado"] = False
             with self.assertRaisesRegex(ValueError, "Ingresa explícitamente"):
                 taller_siesa.preparar_captura(payload)
             payload["talleres"][0]["productos"][0]["precio_editado"] = True
@@ -291,7 +326,8 @@ class TallerSiesaTests(unittest.TestCase):
     def test_subproducto_sin_precio_es_valido_si_hay_venta(self, consultar):
         payload = captura()
         payload["talleres"][0]["productos"].append(
-            {"item": "4063", "bodega": "40702", "cantidad": 1, "precio_venta": 0})
+            {"item": "4063", "bodega": "40702", "cantidad": 1, "precio_venta": 0,
+             "precio_editado": True})
         _, _, resumen = taller_siesa.preparar_captura(payload)
         self.assertEqual(resumen["talleres"][0]["productos"][1]["costo_unitario"], 0)
 

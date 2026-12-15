@@ -15,6 +15,7 @@
     let configurado = false;
     let revision = "";
     let soloHoy = false;
+    let fechaConsultaHoy = "";
     const selectoresTeclado = new WeakMap();
 
     function celdasEditables(fila) {
@@ -199,6 +200,12 @@
         control.addOptions(datos.map((dato) => ({ ...dato, etiqueta: `${dato.codigo} · ${dato.descripcion}` })));
     }
     function bodega(grupo) { return controles[grupo === "insumos" ? "Origen" : "Destino"]?.getValue() || ""; }
+    function precioBase(detalle) {
+        if (el("BasePrecio").value === "promedio") {
+            return detalle.tiene_costo === false ? "" : detalle.costo_promedio;
+        }
+        return detalle.tiene_precio === false ? "" : detalle.precio_venta;
+    }
     function agregar(grupo, inicial = null) {
         const fila = { grupo, detalle: null, version: 0, cantidad: inicial?.cantidad || "", precio: "", modificado: false };
         const tr = document.createElement("tr");
@@ -270,19 +277,24 @@
         fila.estado.textContent = "Consultando...";
         fila.tr.setAttribute("aria-busy", "true");
         try {
-            const detalle = await catalogo("detalle", { item, bodega: bodega(fila.grupo) });
+            const detalle = await catalogo("detalle", { item, bodega: bodega(fila.grupo), fecha: fechaConsultaHoy });
             if (version !== fila.version || actual !== generacion) return;
             fila.detalle = detalle;
-            if (!fila.modificado) fila.precio = detalle.tiene_precio === false ? "" : detalle.precio_venta;
+            if (!fila.modificado) fila.precio = precioBase(detalle);
             if (fila.precioInput) fila.precioInput.value = fila.precio;
             const avisos = Array.isArray(detalle.avisos) ? detalle.avisos.filter((aviso) => typeof aviso === "string") : [];
             if (fila.grupo === "insumos" && detalle.tiene_costo === false) avisos.push("Sin costo en Siesa: insumo bloqueado.");
             if (fila.grupo === "insumos" && detalle.tiene_costo === false) fila.estado.dataset.estado = "warning";
-            if (fila.grupo === "productos" && detalle.tiene_precio === false) avisos.push("Sin precio vigente: ingresa el precio de venta.");
-            if (fila.grupo === "productos" && typeof detalle.incluye_impuestos === "boolean") avisos.push(
+            if (fila.grupo === "productos" && precioBase(detalle) === "") avisos.push(
+                el("BasePrecio").value === "promedio"
+                    ? "Sin costo promedio general: ingresa el precio o cambia a precio de lista."
+                    : "Sin precio vigente: ingresa el precio de venta.");
+            if (fila.grupo === "productos" && el("BasePrecio").value === "lista" && typeof detalle.incluye_impuestos === "boolean") avisos.push(
                 detalle.incluye_impuestos ? "Precio con impuestos incluidos." : "Precio sin impuestos.");
             fila.estado.textContent = avisos.join(" ");
-            if (fila.precioInput) fila.precioInput.title = detalle.incluye_impuestos ? "Precio con impuestos incluidos" : "Precio sin impuestos";
+            if (fila.precioInput) fila.precioInput.title = el("BasePrecio").value === "promedio"
+                ? "Costo promedio general por bodega, consultado al corte de hoy"
+                : detalle.incluye_impuestos ? "Precio con impuestos incluidos" : "Precio sin impuestos";
             el("Sync").textContent = `Siesa · ${new Date().toLocaleTimeString("es-CO")}`;
         } catch (fallo) {
             if (version === fila.version && actual === generacion) {
@@ -349,7 +361,7 @@
                 fila.cantidadInput.title = insuficiente ? "Supera la existencia disponible, incluido el consolidado" : "Cantidad";
                 if (!fila.detalle || !Number.isFinite(datos.cantidad) || datos.cantidad <= 0 || insuficiente ||
                     !Number.isFinite(datos.precio_venta) || datos.precio_venta < 0 || (grupo === "productos" && fila.precio === "")) completo = false;
-                if (grupo === "productos" && fila.detalle?.tiene_precio === false && !fila.modificado) completo = false;
+                if (grupo === "productos" && precioBase(fila.detalle || {}) === "" && !fila.modificado) completo = false;
             });
         }
         for (const [nombre, valor] of Object.entries({ Costo: total.costo, Venta: total.venta, Utilidad: total.utilidad })) el(nombre).textContent = moneda.format(valor);
@@ -404,7 +416,10 @@
         for (const nombre of ["Centro", "Lista", "Origen", "Destino"]) {
             if (pendientes.length || ocupado) controles[nombre]?.disable(); else controles[nombre]?.enable();
         }
-        el("Fecha").disabled = soloHoy || !!pendientes.length || ocupado;
+        el("Fecha").disabled = !!pendientes.length || ocupado;
+        el("BasePrecio").disabled = !!pendientes.length || ocupado;
+        if (pendientes.length || ocupado || el("BasePrecio").value === "promedio") controles.Lista?.disable();
+        else controles.Lista?.enable();
         iconos(); recalcular();
     }
     function editar(indice) {
@@ -427,7 +442,7 @@
         el("Numero").value = Math.max(...pendientes.map((taller) => taller.numero)) + 1;
         renderConsolidado();
     }
-    function payload() { return { ...filtros(), talleres: pendientes, revision }; }
+    function payload() { return { ...filtros(), base_precio: el("BasePrecio").value, talleres: pendientes, revision }; }
     function bloquear(valor) {
         ocupado = valor;
         panel.setAttribute("aria-busy", String(valor));
@@ -530,20 +545,32 @@
             if (actual !== generacion) return;
             configurado = datos.disponible;
             soloHoy = datos.solo_hoy;
+            fechaConsultaHoy = datos.fecha_hoy;
             if (soloHoy) {
                 const fecha = datos.fecha_hoy;
                 el("Fecha").value = `${fecha.slice(0, 4)}-${fecha.slice(4, 6)}-${fecha.slice(6, 8)}`;
+                el("Fecha").max = `${fecha.slice(0, 4)}-${fecha.slice(4, 6)}-${fecha.slice(6, 8)}`;
             }
             el("Aviso").hidden = configurado && !soloHoy;
             el("Aviso").classList.toggle("is-warning", !configurado);
             el("Aviso").textContent = configurado
-                ? (soloHoy ? "Existencia y costo promedio general por bodega, sin lote · corte de hoy (Colombia)" : "")
+                ? (soloHoy ? "Existencia y costo promedio general al día de hoy · La fecha seleccionada se usa para registrar el documento." : "")
                 : `Conexión de lectura pendiente. Falta configurar en este servidor: ${datos.faltantes.join(", ")}.`;
             if (configurado) await Promise.all([cargarControl("Centro", "centros"), cargarControl("Lista", "listas")]);
         } catch (fallo) { error(fallo.message); }
         renderConsolidado(); iconos();
     }
     el("Fecha").addEventListener("change", () => { generacion++; actualizarTodo(); });
+    el("BasePrecio").addEventListener("change", () => {
+        if (el("BasePrecio").value === "promedio") controles.Lista?.disable();
+        else if (!pendientes.length && !ocupado) controles.Lista?.enable();
+        for (const fila of filas.productos) {
+            fila.modificado = false;
+            fila.precio = fila.detalle ? precioBase(fila.detalle) : "";
+            if (fila.precioInput) fila.precioInput.value = fila.precio;
+        }
+        recalcular();
+    });
     el("AgregarInsumo").onclick = () => agregar("insumos");
     el("AgregarProducto").onclick = () => agregar("productos");
     el("Consolidar").onclick = consolidar;

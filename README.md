@@ -104,10 +104,13 @@ selecciona y avanza. Escape conserva cerrado el buscador aunque llegue una
 respuesta pendiente. Enter al final de una fila con producto y cantidad crea
 otra fila del mismo grupo; los valores calculados no reciben el foco.
 
-Las cantidades y el precio de venta son editables. El Taller no solicita lote:
-consulta existencia total y costo promedio general por bodega al corte de hoy,
-y envía los movimientos con `LOTE` vacío. El costo promedio, la existencia y la
-UM provienen exclusivamente del servidor. Al validar, exportar e importar se
+Las cantidades y el precio de venta son editables. Para productos terminados se
+puede elegir entre el costo promedio general de Siesa y el precio de la lista
+seleccionada; al cambiar la base, la otra opción queda inhabilitada. El Taller
+no solicita lote: consulta existencia total y costo promedio general por bodega
+al corte de hoy, y envía los movimientos con `LOTE` vacío. La fecha elegida se
+usa para registrar el documento; la existencia y el costo se consultan siempre
+al día de hoy. Al validar, exportar e importar se
 consultan nuevamente en Siesa; se comprueba el consumo acumulado por empresa,
 bodega e ítem. La confirmación identifica
 los datos consultados: si cambian antes de importar se exige validar otra vez.
@@ -196,8 +199,9 @@ disponible en EJECUTABLES. No incluir el token en archivos versionados.
 
 Los catálogos se leen de `data`; el detalle se recibe como objeto directo.
 La existencia y el costo solo son exactos **hoy**, según la fecha de Colombia
-(UTC-5). En la captura interactiva con REST se fija esa fecha y el
-servidor rechaza otra fecha. La importación histórica por Excel no cambia.
+(UTC-5). En la captura interactiva se permite una fecha documental anterior,
+pero las consultas de existencia y costo continúan usando el corte de hoy. La
+importación histórica por Excel no cambia.
 
 `tiene_costo=false` bloquea el uso de un insumo: no se confunde el cero de
 reemplazo con un costo real. Un producto terminado puede no tener costo previo

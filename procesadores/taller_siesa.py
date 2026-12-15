@@ -236,8 +236,9 @@ def preparar_captura(payload):
     if not isinstance(payload, dict):
         raise ValueError("El taller debe ser un objeto JSON.")
     filtros = contexto(payload)
-    if proveedor_consultas() == "rest" and filtros["fecha"] != fecha_hoy():
-        raise ValueError("La API de consultas exige que la fecha del taller sea hoy (Colombia).")
+    base_precio = texto(payload.get("base_precio", "lista"), "Base de precio", 20)
+    if base_precio not in {"promedio", "lista"}:
+        raise ValueError("Selecciona costo promedio general o precio de lista.")
     talleres = payload.get("talleres")
     if not isinstance(talleres, list) or not 1 <= len(talleres) <= 30:
         raise ValueError("Incluye entre 1 y 30 transformaciones.")
@@ -268,7 +269,7 @@ def preparar_captura(payload):
             for registro in registros:
                 if not isinstance(registro, dict):
                     raise ValueError("Movimiento no válido.")
-                consulta = contexto({**filtros, "bodega": registro.get("bodega", ""),
+                consulta = contexto({**filtros, "fecha": fecha_hoy(), "bodega": registro.get("bodega", ""),
                                      "item": registro.get("item", "")})
                 if consulta["bodega"] not in bodegas or not consulta["item"]:
                     raise ValueError("Selecciona un ítem y una bodega válidos.")
@@ -280,10 +281,14 @@ def preparar_captura(payload):
                 detalle = detalles[clave]
                 if tipo == "SAI" and detalle.get("tiene_costo") is False:
                     raise ValueError(f"El insumo {detalle['descripcion']} no tiene costo en Siesa. No se puede usar un cero de reemplazo.")
-                if tipo == "EIN" and detalle.get("tiene_precio") is False and registro.get("precio_editado") is not True:
+                if tipo == "EIN" and base_precio == "promedio" and detalle.get("tiene_costo") is False and registro.get("precio_editado") is not True:
+                    raise ValueError(f"El producto {detalle['descripcion']} no tiene costo promedio general. Ingresa explícitamente el precio de venta o usa precio de lista.")
+                if tipo == "EIN" and base_precio == "lista" and detalle.get("tiene_precio") is False and registro.get("precio_editado") is not True:
                     raise ValueError(f"El producto {detalle['descripcion']} no tiene precio vigente. Ingresa explícitamente el precio de venta.")
                 cantidad = decimal_positivo(registro.get("cantidad"), "Cantidad")
-                precio = decimal_positivo(registro.get("precio_venta", detalle["precio_venta"]),
+                precio_base = detalle["costo_promedio"] if base_precio == "promedio" else detalle["precio_venta"]
+                precio_solicitado = registro.get("precio_venta", precio_base) if registro.get("precio_editado") is True else precio_base
+                precio = decimal_positivo(precio_solicitado,
                                           "Precio de venta", permitir_cero=True)
                 if tipo == "SAI":
                     consumo[clave] += cantidad
