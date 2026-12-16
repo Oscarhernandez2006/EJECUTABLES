@@ -49,6 +49,13 @@ def contexto(valores):
     }}
 
 
+def dias_precio_promedio(valor):
+    dias = numero(valor, "Días del precio promedio", positivo=True, entero=True)
+    if dias > 365:
+        raise ValueError("Los días del precio promedio deben estar entre 1 y 365.")
+    return dias
+
+
 def clave_api():
     return os.getenv("SIESA_CONSULTAS_API_KEY") or os.getenv("API_KEY", "")
 
@@ -98,6 +105,8 @@ def consultar(recurso, filtros):
         raise ValueError("Consulta no permitida.")
     filtros_originales = filtros
     filtros = contexto(filtros)
+    if recurso == "detalle" and "dias_precio_promedio" in filtros_originales:
+        filtros["dias_precio_promedio"] = dias_precio_promedio(filtros_originales["dias_precio_promedio"])
     if proveedor_consultas() == "rest":
         return consultar_rest(recurso, filtros, filtros_originales=filtros_originales)
     plantilla = os.getenv("SIESA_TALLER_XML_" + recurso.upper())
@@ -217,9 +226,14 @@ def normalizar_detalle(fila):
         raise ConsultaNoDisponible("Faltan datos de inventario, costo o precio en la respuesta de Siesa.")
     resultado = {clave: fila[clave] for clave in requeridos}
     for campo in ("tiene_costo", "tiene_precio", "incluye_impuestos", "fecha_corte",
-                  "valoracion_costo", "um_precio", "avisos"):
+                  "valoracion_costo", "um_precio", "avisos", "precio_venta_promedio_info"):
         if campo in fila:
             resultado[campo] = fila[campo]
+    tiene_promedio = fila.get("tiene_precio_venta_promedio", False)
+    if not isinstance(tiene_promedio, bool):
+        raise ConsultaNoDisponible("La API devolvió un indicador de precio promedio no válido.")
+    resultado["tiene_precio_venta_promedio"] = tiene_promedio
+    resultado["precio_venta_promedio"] = None
     try:
         existencia = Decimal(str(fila["existencia"]))
         if not existencia.is_finite():
@@ -227,6 +241,12 @@ def normalizar_detalle(fila):
         resultado["existencia"] = float(existencia)
         for campo in ("costo_promedio", "precio_venta"):
             resultado[campo] = float(decimal_positivo(fila[campo], campo, permitir_cero=True))
+        if tiene_promedio:
+            resultado["precio_venta_promedio"] = float(decimal_positivo(
+                fila.get("precio_venta_promedio"), "precio_venta_promedio"))
+            info = fila.get("precio_venta_promedio_info")
+            if not isinstance(info, dict) or str(info.get("unidad", "")).strip().lower() != str(fila["um"]).strip().lower():
+                raise ConsultaNoDisponible("La unidad del precio promedio no coincide con la unidad de inventario.")
     except (InvalidOperation, ValueError, TypeError) as exc:
         raise ConsultaNoDisponible("Siesa devolvió existencias, costo o precio no válidos.") from exc
     return resultado
@@ -236,9 +256,10 @@ def preparar_captura(payload):
     if not isinstance(payload, dict):
         raise ValueError("El taller debe ser un objeto JSON.")
     filtros = contexto(payload)
+    dias = dias_precio_promedio(payload.get("dias_precio_promedio", 30))
     base_precio = texto(payload.get("base_precio", "lista"), "Base de precio", 20)
     if base_precio not in {"promedio", "lista"}:
-        raise ValueError("Selecciona costo promedio general o precio de lista.")
+        raise ValueError("Selecciona precio promedio de venta o precio de lista.")
     talleres = payload.get("talleres")
     if not isinstance(talleres, list) or not 1 <= len(talleres) <= 30:
         raise ValueError("Incluye entre 1 y 30 transformaciones.")
@@ -271,6 +292,7 @@ def preparar_captura(payload):
                     raise ValueError("Movimiento no válido.")
                 consulta = contexto({**filtros, "fecha": fecha_hoy(), "bodega": registro.get("bodega", ""),
                                      "item": registro.get("item", "")})
+                consulta["dias_precio_promedio"] = dias
                 if consulta["bodega"] not in bodegas or not consulta["item"]:
                     raise ValueError("Selecciona un ítem y una bodega válidos.")
                 # Taller calcula costo y existencia generales por bodega, sin desglose por lote.
@@ -281,12 +303,12 @@ def preparar_captura(payload):
                 detalle = detalles[clave]
                 if tipo == "SAI" and detalle.get("tiene_costo") is False:
                     raise ValueError(f"El insumo {detalle['descripcion']} no tiene costo en Siesa. No se puede usar un cero de reemplazo.")
-                if tipo == "EIN" and base_precio == "promedio" and detalle.get("tiene_costo") is False and registro.get("precio_editado") is not True:
-                    raise ValueError(f"El producto {detalle['descripcion']} no tiene costo promedio general. Ingresa explícitamente el precio de venta o usa precio de lista.")
+                if tipo == "EIN" and base_precio == "promedio" and detalle.get("tiene_precio_venta_promedio") is not True and registro.get("precio_editado") is not True:
+                    raise ValueError(f"El producto {detalle['descripcion']} no tiene precio promedio de venta. Ingresa explícitamente el precio o usa precio de lista.")
                 if tipo == "EIN" and base_precio == "lista" and detalle.get("tiene_precio") is False and registro.get("precio_editado") is not True:
                     raise ValueError(f"El producto {detalle['descripcion']} no tiene precio vigente. Ingresa explícitamente el precio de venta.")
                 cantidad = decimal_positivo(registro.get("cantidad"), "Cantidad")
-                precio_base = detalle["costo_promedio"] if base_precio == "promedio" else detalle["precio_venta"]
+                precio_base = detalle.get("precio_venta_promedio") if base_precio == "promedio" and tipo == "EIN" else detalle["precio_venta"]
                 precio_solicitado = registro.get("precio_venta", precio_base) if registro.get("precio_editado") is True else precio_base
                 precio = decimal_positivo(precio_solicitado,
                                           "Precio de venta", permitir_cero=True)
@@ -308,7 +330,8 @@ def preparar_captura(payload):
                               "PRECIO DE  VENTA": precio})
         resumenes.append({"numero": consecutivo, **calcular(grupos["insumos"], grupos["productos"])})
     parametros = {"UN": texto(payload.get("un", "001"), "UN", 20),
-                  "TERCERO": texto(payload.get("tercero", "900326452"), "TERCERO", 15)}
+                  "TERCERO": texto(payload.get("tercero", "900326452"), "TERCERO", 15),
+                  "BASE_PRECIO": base_precio, "DIAS_PRECIO_PROMEDIO": dias}
     DocumentosInventario(None, filtros["empresa"], filtros["fecha"], "taller",
                         parametros=parametros, hojas={"Hoja1": filas})
     costo = sum(fila["costo_total"] for fila in resumenes)

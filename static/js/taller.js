@@ -202,7 +202,7 @@
     function bodega(grupo) { return controles[grupo === "insumos" ? "Origen" : "Destino"]?.getValue() || ""; }
     function precioBase(detalle) {
         if (el("BasePrecio").value === "promedio") {
-            return detalle.tiene_costo === false ? "" : detalle.costo_promedio;
+            return detalle.tiene_precio_venta_promedio === true ? detalle.precio_venta_promedio : "";
         }
         return detalle.tiene_precio === false ? "" : detalle.precio_venta;
     }
@@ -229,7 +229,7 @@
         }
         if (grupo === "productos") {
             const precio = document.createElement("input");
-            precio.type = "number"; precio.min = "0"; precio.step = "0.01";
+            precio.type = "number"; precio.min = "0"; precio.step = "0.0001";
             precio.placeholder = "0,00";
             precio.setAttribute("aria-label", "Precio de venta editable");
             precio.addEventListener("input", () => {
@@ -273,11 +273,12 @@
         fila.estado.textContent = "";
         fila.estado.dataset.estado = "info";
         recalcular();
-        if (!item || !bodega(fila.grupo) || !controles.Lista.getValue()) return;
+        if (!item || !bodega(fila.grupo) || !controles.Lista.getValue() || !el("DiasPrecio").validity.valid) return;
         fila.estado.textContent = "Consultando...";
         fila.tr.setAttribute("aria-busy", "true");
         try {
-            const detalle = await catalogo("detalle", { item, bodega: bodega(fila.grupo), fecha: fechaConsultaHoy });
+            const detalle = await catalogo("detalle", { item, bodega: bodega(fila.grupo), fecha: fechaConsultaHoy,
+                dias_precio_promedio: el("DiasPrecio").value });
             if (version !== fila.version || actual !== generacion) return;
             fila.detalle = detalle;
             if (!fila.modificado) fila.precio = precioBase(detalle);
@@ -287,13 +288,14 @@
             if (fila.grupo === "insumos" && detalle.tiene_costo === false) fila.estado.dataset.estado = "warning";
             if (fila.grupo === "productos" && precioBase(detalle) === "") avisos.push(
                 el("BasePrecio").value === "promedio"
-                    ? "Sin costo promedio general: ingresa el precio o cambia a precio de lista."
+                    ? "Sin precio promedio de venta: ingresa el precio o cambia a precio de lista."
                     : "Sin precio vigente: ingresa el precio de venta.");
             if (fila.grupo === "productos" && el("BasePrecio").value === "lista" && typeof detalle.incluye_impuestos === "boolean") avisos.push(
                 detalle.incluye_impuestos ? "Precio con impuestos incluidos." : "Precio sin impuestos.");
             fila.estado.textContent = avisos.join(" ");
+            const periodo = detalle.precio_venta_promedio_info?.periodo;
             if (fila.precioInput) fila.precioInput.title = el("BasePrecio").value === "promedio"
-                ? "Costo promedio general por bodega, consultado al corte de hoy"
+                ? (periodo ? `Promedio de venta sin impuestos · ${periodo.desde} a ${periodo.hasta} · ${periodo.dias} días` : "Promedio de venta sin impuestos")
                 : detalle.incluye_impuestos ? "Precio con impuestos incluidos" : "Precio sin impuestos";
             el("Sync").textContent = `Siesa · ${new Date().toLocaleTimeString("es-CO")}`;
         } catch (fallo) {
@@ -333,7 +335,8 @@
             const clave = [fila.bodega, fila.item].join("|");
             consumos.set(clave, (consumos.get(clave) || 0) + fila.cantidad);
         }
-        let completo = configurado && !!controles.Centro?.getValue() && !!controles.Lista?.getValue();
+        let completo = configurado && !!controles.Centro?.getValue() && !!controles.Lista?.getValue()
+            && el("DiasPrecio").validity.valid;
         for (const grupo of Object.keys(filas)) {
             if (!filas[grupo].length) completo = false;
             filas[grupo].forEach((fila) => {
@@ -418,6 +421,7 @@
         }
         el("Fecha").disabled = !!pendientes.length || ocupado;
         el("BasePrecio").disabled = !!pendientes.length || ocupado;
+        el("DiasPrecio").disabled = !!pendientes.length || ocupado || el("BasePrecio").value !== "promedio";
         if (pendientes.length || ocupado || el("BasePrecio").value === "promedio") controles.Lista?.disable();
         else controles.Lista?.enable();
         iconos(); recalcular();
@@ -442,7 +446,8 @@
         el("Numero").value = Math.max(...pendientes.map((taller) => taller.numero)) + 1;
         renderConsolidado();
     }
-    function payload() { return { ...filtros(), base_precio: el("BasePrecio").value, talleres: pendientes, revision }; }
+    function payload() { return { ...filtros(), base_precio: el("BasePrecio").value,
+        dias_precio_promedio: el("DiasPrecio").value, talleres: pendientes, revision }; }
     function bloquear(valor) {
         ocupado = valor;
         panel.setAttribute("aria-busy", String(valor));
@@ -564,12 +569,25 @@
     el("BasePrecio").addEventListener("change", () => {
         if (el("BasePrecio").value === "promedio") controles.Lista?.disable();
         else if (!pendientes.length && !ocupado) controles.Lista?.enable();
+        el("DiasPrecio").disabled = el("BasePrecio").value !== "promedio";
+        if (!el("DiasPrecio").value || !el("DiasPrecio").validity.valid) el("DiasPrecio").value = 30;
         for (const fila of filas.productos) {
             fila.modificado = false;
-            fila.precio = fila.detalle ? precioBase(fila.detalle) : "";
-            if (fila.precioInput) fila.precioInput.value = fila.precio;
+            actualizarFila(fila);
         }
         recalcular();
+    });
+    el("DiasPrecio").addEventListener("input", () => {
+        for (const fila of filas.productos) {
+            fila.version++; fila.detalle = null;
+            fila.tr.removeAttribute("aria-busy"); fila.estado.textContent = "";
+            if (!fila.modificado) { fila.precio = ""; fila.precioInput.value = ""; }
+        }
+        recalcular();
+    });
+    el("DiasPrecio").addEventListener("change", () => {
+        if (!el("DiasPrecio").validity.valid) return error("Indica un período de 1 a 365 días.");
+        error(); actualizarTodo();
     });
     el("AgregarInsumo").onclick = () => agregar("insumos");
     el("AgregarProducto").onclick = () => agregar("productos");

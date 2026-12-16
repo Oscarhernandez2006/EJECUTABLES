@@ -166,21 +166,85 @@ class TallerSiesaTests(unittest.TestCase):
         self.assertTrue(hojas["Hoja1"])
 
     @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
-    def test_base_promedio_general_usa_costo_promedio_para_terminados(self, hoy):
+    def test_base_promedio_general_usa_precio_de_venta_para_terminados(self, hoy):
         payload = captura_fria()
         payload["base_precio"] = "promedio"
         payload["talleres"][0]["productos"][0]["precio_editado"] = False
         def simular(recurso, filtros):
             datos = consulta_fria(recurso, filtros)
             if recurso == "detalle":
-                datos["tiene_costo"] = True
+                datos.update(tiene_precio_venta_promedio=True, precio_venta_promedio=5316.43)
             return datos
         with patch.object(taller_siesa, "consultar", side_effect=simular):
             hojas, _, resumen = taller_siesa.preparar_captura(payload)
         producto = next(fila for fila in hojas["Hoja1"] if fila["TIPO_DOC"] == "EIN")
-        self.assertEqual(producto["PRECIO DE  VENTA"], taller_siesa.Decimal("2580.44"))
+        self.assertEqual(producto["PRECIO DE  VENTA"], taller_siesa.Decimal("5316.43"))
         self.assertEqual(taller_siesa.Decimal(str(resumen["venta_total"])),
-                 taller_siesa.Decimal("95") * taller_siesa.Decimal("2580.44"))
+                 taller_siesa.Decimal("95") * taller_siesa.Decimal("5316.43"))
+
+    def test_detalle_rest_conserva_promedio_y_periodo_sin_confundir_costo(self):
+        respuesta = Mock(status_code=200)
+        respuesta.json.return_value = {
+            "empresa": 8, "codigo": "52", "referencia": "6309", "descripcion": "Salchichon", "um": "U",
+            "existencia": 326, "costo_promedio": 2480.16, "precio_venta": 5341,
+            "tiene_costo": True, "tiene_precio": True, "incluye_impuestos": False, "um_precio": "U",
+            "fecha_corte": "20261123", "precio_venta_promedio": 5316.4342,
+            "tiene_precio_venta_promedio": True,
+            "precio_venta_promedio_info": {"unidad": "U", "moneda": "COP", "periodo": {"dias": 60}},
+        }
+        with patch.dict(os.environ, {"SIESA_CONSULTAS_API_KEY": "prueba"}), \
+             patch.object(taller_siesa.requests, "get", return_value=respuesta) as get:
+            detalle = taller_siesa.consultar("detalle", {"empresa": "8", "fecha": "20261123", "item": "52", "dias_precio_promedio": "60"})
+        self.assertEqual(detalle["precio_venta_promedio"], 5316.4342)
+        self.assertEqual(detalle["costo_promedio"], 2480.16)
+        self.assertEqual(detalle["precio_venta"], 5341)
+        self.assertEqual(detalle["precio_venta_promedio_info"]["periodo"]["dias"], 60)
+        self.assertEqual(get.call_args.kwargs["params"]["dias_precio_promedio"], 60)
+
+    def test_promedio_no_disponible_exige_precio_manual(self):
+        payload = captura_fria()
+        payload["base_precio"] = "promedio"
+        payload["talleres"][0]["productos"][0]["precio_editado"] = False
+        with patch.object(taller_siesa, "consultar", side_effect=consulta_fria):
+            with self.assertRaisesRegex(ValueError, "no tiene precio promedio de venta"):
+                taller_siesa.preparar_captura(payload)
+            payload["talleres"][0]["productos"][0]["precio_editado"] = True
+            _, _, resumen = taller_siesa.preparar_captura(payload)
+            self.assertEqual(resumen["venta_total"], 1995000)
+
+    def test_periodo_y_unidad_del_promedio_se_validan(self):
+        for dias in (0, 366, "abc", 1.5):
+            with self.subTest(dias=dias), self.assertRaises(ValueError):
+                taller_siesa.dias_precio_promedio(dias)
+        self.assertEqual(taller_siesa.dias_precio_promedio(1), 1)
+        self.assertEqual(taller_siesa.dias_precio_promedio(365), 365)
+        detalle = {"codigo": "52", "referencia": "6309", "descripcion": "Salchichon", "um": "U",
+                   "existencia": 1, "costo_promedio": 10, "precio_venta": 20,
+                   "precio_venta_promedio": 30, "tiene_precio_venta_promedio": True,
+                   "precio_venta_promedio_info": {"unidad": "KG"}}
+        with self.assertRaisesRegex(taller_siesa.ConsultaNoDisponible, "unidad del precio promedio"):
+            taller_siesa.normalizar_detalle(detalle)
+
+    def test_detalle_sin_ventas_mantiene_nulo_y_no_usa_el_costo(self):
+        detalle = {"codigo": "52", "referencia": "6309", "descripcion": "Salchichon", "um": "U",
+                   "existencia": 1, "costo_promedio": 10, "precio_venta": 20,
+                   "precio_venta_promedio": None, "tiene_precio_venta_promedio": False,
+                   "precio_venta_promedio_info": {"unidad": "U", "periodo": {"dias": 30}}}
+        normalizado = taller_siesa.normalizar_detalle(detalle)
+        self.assertIsNone(normalizado["precio_venta_promedio"])
+        self.assertFalse(normalizado["tiene_precio_venta_promedio"])
+        detalle["tiene_precio_venta_promedio"] = True
+        with self.assertRaises(taller_siesa.ConsultaNoDisponible):
+            taller_siesa.normalizar_detalle(detalle)
+
+    def test_revision_incluye_base_y_periodo(self):
+        with patch.object(taller_siesa, "consultar", side_effect=consulta_fria):
+            payload = captura_fria()
+            hojas, parametros, _ = taller_siesa.preparar_captura(payload)
+            original = taller_siesa.revision(hojas, parametros, payload["fecha"])
+            payload["dias_precio_promedio"] = 60
+            hojas, parametros, _ = taller_siesa.preparar_captura(payload)
+            self.assertNotEqual(original, taller_siesa.revision(hojas, parametros, payload["fecha"]))
 
     @patch.object(taller_siesa, "fecha_hoy", return_value="20261123")
     def test_captura_fria_rechaza_costo_ausente_pero_no_cero_real(self, hoy):

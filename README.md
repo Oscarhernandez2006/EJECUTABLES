@@ -105,8 +105,12 @@ respuesta pendiente. Enter al final de una fila con producto y cantidad crea
 otra fila del mismo grupo; los valores calculados no reciben el foco.
 
 Las cantidades y el precio de venta son editables. Para productos terminados se
-puede elegir entre el costo promedio general de Siesa y el precio de la lista
-seleccionada; al cambiar la base, la otra opción queda inhabilitada. El Taller
+puede elegir entre el precio promedio de venta y el precio de la lista
+seleccionada; al cambiar la base, la otra opción queda inhabilitada. El promedio
+lo calcula la API por empresa e ítem, para 30 días hasta ayer por defecto; el
+período es editable entre 1 y 365 días. No incluye impuestos y tiene en cuenta
+las devoluciones. Si no está disponible, se exige ingresar un precio o elegir
+la lista. El Taller
 no solicita lote: consulta existencia total y costo promedio general por bodega
 al corte de hoy, y envía los movimientos con `LOTE` vacío. La fecha elegida se
 usa para registrar el documento; la existencia y el costo se consultan siempre

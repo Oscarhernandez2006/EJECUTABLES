@@ -58,6 +58,8 @@
 .taller__section-head > div { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .taller__section-tools .taller__price-mode { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
 .taller__section-tools .taller__price-mode select { width: auto; min-width: 150px; min-height: 34px; padding: 6px 8px; }
+.taller__section-tools .taller__price-days { flex-direction: row; align-items: center; gap: 6px; }
+.taller__section-tools .taller__price-days input { width: 72px; min-height: 34px; padding: 6px 8px; }
 .taller h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
 .taller__tag { font-size: 10px; font-weight: 700; line-height: 20px; min-width: 31px; text-align: center; color: #9c4e44; background: #f7eae5; border-radius: 4px; }
 .taller__tag--entry { color: #226e55; background: #e0efe7; }
